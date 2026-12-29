@@ -952,6 +952,20 @@
     }
     this.elPuzzlePill.classList.remove('hidden');
     if (this.currentLevel === 5 && this.level.lockedGates.length > 0) {
+      if (this.level.guardianSpawned && !this.level.guardianDefeated) {
+        if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Guardian';
+        this.elGates.textContent = this.level.guardianWavesResolved + ' / ' + this.level.guardianTotalWaves;
+        this.elPuzzlePill.classList.remove('gates-done', 'gate-timer-urgent');
+        this.elPuzzlePill.classList.add('gate-timer-active');
+        return;
+      }
+      if (this.level.guardianDefeated) {
+        if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Guardian';
+        this.elGates.textContent = 'Victory!';
+        this.elPuzzlePill.classList.add('gates-done');
+        this.elPuzzlePill.classList.remove('gate-timer-active', 'gate-timer-urgent');
+        return;
+      }
       var gg = this.level.lockedGates[0];
       if (gg.passed || this.level.openedGatesCount >= this.level.totalLockedGates) {
         if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Gate';
@@ -970,6 +984,20 @@
         this.elGates.textContent = gg.activatedCount + ' / ' + gg.required;
         this.elPuzzlePill.classList.remove('gates-done', 'gate-timer-active', 'gate-timer-urgent');
       }
+      return;
+    }
+    if (this.currentLevel === 5 && this.level.guardianSpawned && !this.level.guardianDefeated) {
+      if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Guardian';
+      this.elGates.textContent = this.level.guardianWavesResolved + ' / ' + this.level.guardianTotalWaves;
+      this.elPuzzlePill.classList.remove('gates-done', 'gate-timer-urgent');
+      this.elPuzzlePill.classList.add('gate-timer-active');
+      return;
+    }
+    if (this.currentLevel === 5 && this.level.guardianDefeated) {
+      if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Guardian';
+      this.elGates.textContent = 'Victory!';
+      this.elPuzzlePill.classList.add('gates-done');
+      this.elPuzzlePill.classList.remove('gate-timer-active', 'gate-timer-urgent');
       return;
     }
     if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Gates';
@@ -1844,7 +1872,44 @@
 
       if (this.mode === 'playing') {
         this.elapsedTime += dt;
+        this.level._lastCarpetY = this.carpet.y;
         this.level.update(dt, speedFactor, this.carpet.x);
+        if (this.currentLevel === 5 && this.level.guardianJustSpawned && this.elPortalBanner) {
+          this.sound.playPortalOpen();
+          this.elPortalBanner.innerHTML =
+            '<strong>Sky Guardian Awakens!</strong> Dodge <strong>' + this.level.guardianTotalWaves + ' Energy Waves</strong> to unlock the exit!';
+          this.elPortalBanner.classList.remove('hidden');
+          if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+          var selfGSp = this;
+          this.portalBannerTimer = global.setTimeout(function () {
+            selfGSp.elPortalBanner.classList.add('hidden');
+          }, 4500);
+          this._updatePuzzleUI();
+        }
+        if (this.currentLevel === 5 && this.level.guardianWaveDodgedNow > 0) {
+          this.score += this.level.guardianWaveDodgedNow * this.level.guardianWavePoints;
+          this.sound.playCoin();
+          this._updateScoreAndProgressUI(false);
+          this._updatePuzzleUI();
+        }
+        if (this.currentLevel === 5 && this.level.guardianDefeatedNow) {
+          this.score += this.level.guardianVictoryBonus;
+          this.sound.playCrystalBonus();
+          this.sound.playPortalOpen();
+          this._updateScoreAndProgressUI(true);
+          this._updatePuzzleUI();
+          this.shakeTimer = 0.25;
+          if (this.elPortalBanner) {
+            this.elPortalBanner.innerHTML =
+              '<strong>Guardian Blessed You! +' + this.level.guardianVictoryBonus + '</strong> &mdash; Enter the <strong>Temple Portal</strong>!';
+            this.elPortalBanner.classList.remove('hidden');
+            if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+            var selfGV = this;
+            this.portalBannerTimer = global.setTimeout(function () {
+              selfGV.elPortalBanner.classList.add('hidden');
+            }, 5200);
+          }
+        }
         if (this.currentLevel === 5 && this.level.goldenGateClearedNow) {
           this.score += this.level.goldenGateClearPoints;
           this.sound.playGateOpen();
@@ -1953,6 +2018,9 @@
         }
         if (!hitObs) {
           hitObs = this.level.checkLightningCollision(checkHb);
+        }
+        if (!hitObs) {
+          hitObs = this.level.checkGuardianWaveCollision(checkHb);
         }
         if (hitObs) {
           this.handleObstacleHit(hitObs);

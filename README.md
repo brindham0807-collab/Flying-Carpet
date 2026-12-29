@@ -2,7 +2,11 @@
 
 A 2D fantasy game built with **HTML5**, **CSS3**, and **JavaScript (Canvas 2D)**.
 
-## Features (Phases 1–23)
+## Features (Phases 1–24)
+- **Level 5: Magical Guardian Challenge (Phase 24)**:
+  - Once all 12 stars, 6 crystals, and the Golden Gate are cleared, the animated **Celestial Sky Guardian** descends to protect the Sky Temple exit (6 sweeping light wings, rotating sacred rune halo, glowing chest crystal, floating sun crown, and telegraph charge orb).
+  - Releases **6 waves** across 3 fair alternating patterns (targeted crescent, twin split arcs with safe middle corridor, and high-low fan) that players dodge using carpet controls, Boost, and Magic Shield (`+100 pts` per wave dodged!).
+  - Completing the trial triggers a **multi-ring golden supernova completion animation** (`+500 GUARDIAN BONUS!`), Guardian ascension, celebratory HUD update, and opens the **Temple Portal** directly behind it.
 - **Level 5: Final Magical Switch Challenge (Phase 23)**:
   - **3 Glowing Golden Magical Switches** (`1`, `2`, `3`) placed fairly across Sky Temple — fly near each one to ignite radiant golden halos, orbiting sparkles, burst VFX, and animated tether beams toward the **Golden Gate**.
   - Opening all 3 switches slides open the ornate **Golden Gate** and starts a fair **15.0s countdown timer** (pause-safe, visible both above the gate and in the live HUD pill).

@@ -129,6 +129,13 @@
     { yRatio: 0.44 }
   ];
 
+  // Level 5: Sky Temple — Magical Guardian protecting the Temple Portal
+  var GUARDIAN_TOTAL_WAVES = 6;
+  var GUARDIAN_WAVE_POINTS = 100;
+  var GUARDIAN_VICTORY_BONUS = 500;
+  var GUARDIAN_CHARGE_DUR = 0.68;
+  var GUARDIAN_COOLDOWN_DUR = 1.45;
+
   // Level 5: Sky Temple — Final Magical Switch Challenge (3 switches + 1 Golden Gate + fair 15s timer)
   var GOLDEN_GATE_TIMER_SEC = 15.0;
   var GOLDEN_GATE_CLEAR_POINTS = 250;
@@ -446,6 +453,20 @@
     this.floatingTexts = [];
     this.portal = null;
     this.portalOpened = false;
+    this.guardian = null;
+    this.guardianWaves = [];
+    this.guardianSpawned = false;
+    this.guardianDefeated = false;
+    this.guardianWavesFired = 0;
+    this.guardianWavesDodged = 0;
+    this.guardianWavesResolved = 0;
+    this.guardianTotalWaves = GUARDIAN_TOTAL_WAVES;
+    this.guardianWavePoints = GUARDIAN_WAVE_POINTS;
+    this.guardianVictoryBonus = GUARDIAN_VICTORY_BONUS;
+    this.guardianJustSpawned = false;
+    this.guardianWaveDodgedNow = 0;
+    this.guardianDefeatedNow = false;
+    this.guardianCelebration = [];
     this.nextId = 1;
     this.patternIndex = 0;
     this.avoidedCount = 0;
@@ -959,6 +980,20 @@
     this.floatingTexts = [];
     this.portal = null;
     this.portalOpened = false;
+    this.guardian = null;
+    this.guardianWaves = [];
+    this.guardianSpawned = false;
+    this.guardianDefeated = false;
+    this.guardianWavesFired = 0;
+    this.guardianWavesDodged = 0;
+    this.guardianWavesResolved = 0;
+    this.guardianTotalWaves = GUARDIAN_TOTAL_WAVES;
+    this.guardianWavePoints = GUARDIAN_WAVE_POINTS;
+    this.guardianVictoryBonus = GUARDIAN_VICTORY_BONUS;
+    this.guardianJustSpawned = false;
+    this.guardianWaveDodgedNow = 0;
+    this.guardianDefeatedNow = false;
+    this.guardianCelebration = [];
     this.nextId = 1;
     this.patternIndex = this.levelNumber === 2 ? 3 : 0;
     this.avoidedCount = 0;
@@ -1045,6 +1080,13 @@
       this.portal.r = 56 * s;
     }
 
+    if (this.guardian) {
+      this.guardian.x = this.width * 0.78;
+      this.guardian.targetX = this.width * 0.78;
+      this.guardian.baseY = play.top + play.span * 0.5;
+      this.guardian.scale = s;
+    }
+
     for (i = 0; i < this.windZones.length; i += 1) {
       var wz = this.windZones[i];
       wz.x *= sx;
@@ -1083,6 +1125,126 @@
       eo.scale = s;
       eo.r = 22 * s;
     }
+  };
+
+  Level1SkyGarden.prototype._tryTriggerFinalPhase = function () {
+    if (!this.canUnlockPortal() || this.portalOpened) return;
+    if (this.levelNumber === 5 && !this.guardianDefeated) {
+      if (!this.guardianSpawned) {
+        this.spawnGuardian();
+      }
+      return;
+    }
+    this.spawnPortal();
+  };
+
+  Level1SkyGarden.prototype.spawnGuardian = function () {
+    if (this.guardianSpawned || this.guardianDefeated) return;
+    this.guardianSpawned = true;
+    this.guardianJustSpawned = true;
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+
+    this.guardian = {
+      x: this.width + 160 * s,
+      targetX: this.width * 0.78,
+      baseY: play.top + play.span * 0.5,
+      y: play.top + play.span * 0.5,
+      scale: s,
+      state: 'enter', // 'enter' | 'cooldown' | 'charge' | 'victory' | 'gone'
+      stateTimer: 0,
+      chargeProgress: 0,
+      wingPhase: 0,
+      victoryTimer: 0,
+      auraPulse: 0,
+      alpha: 1,
+      nextPattern: 0
+    };
+    this.guardianWaves = [];
+    this.guardianWavesFired = 0;
+    this.guardianWavesDodged = 0;
+    this.guardianWavesResolved = 0;
+    this.guardianCelebration = [];
+
+    // Clear arena hazards so the final Guardian duel is crisp, fair & dramatic!
+    this.obstacles = [];
+    this.windZones = [];
+    this.lightningZones = [];
+    this.switches = [];
+    this.lockedGates = [];
+  };
+
+  Level1SkyGarden.prototype._launchGuardianWave = function (targetY) {
+    if (!this.guardian) return;
+    var g = this.guardian;
+    var s = g.scale;
+    var play = this._getPlayableSpan();
+    var waveNum = this.guardianWavesFired + 1;
+    var spdBase = (290 + Math.min(60, waveNum * 11)) * Math.max(0.85, s);
+    var safeTarget = Math.max(play.top + 38, Math.min(play.bottom - 38, typeof targetY === 'number' ? targetY : g.y));
+
+    // Rotate 3 fair, visually distinct energy wave patterns so players actively dodge
+    var pattern = g.nextPattern % 3;
+    g.nextPattern += 1;
+
+    var makeWave = function (id, wy, vx, vy, r, kind) {
+      return {
+        id: id,
+        type: 'energyWave',
+        waveGroup: waveNum,
+        kind: kind || 'crescent',
+        x: g.x - 42 * s,
+        y: wy,
+        vx: -vx,
+        vy: vy,
+        r: r * s,
+        scale: s,
+        hit: false,
+        resolved: false,
+        phase: id * 1.17,
+        pulse: 0
+      };
+    };
+
+    if (pattern === 0) {
+      var dy = (safeTarget - g.y) * 0.48;
+      this.guardianWaves.push(makeWave(this.nextId++, g.y, spdBase + 16, Math.max(-75, Math.min(75, dy)), 26, 'crescent'));
+    } else if (pattern === 1) {
+      var halfGap = Math.max(82 * s, play.span * 0.24);
+      var mid = Math.max(play.top + halfGap + 18, Math.min(play.bottom - halfGap - 18, safeTarget));
+      this.guardianWaves.push(makeWave(this.nextId++, mid - halfGap, spdBase, -8, 22, 'crescent'));
+      this.guardianWaves.push(makeWave(this.nextId++, mid + halfGap, spdBase, 8, 22, 'crescent'));
+    } else {
+      this.guardianWaves.push(makeWave(this.nextId++, play.top + play.span * 0.24, spdBase - 12, 12, 22, 'orb'));
+      this.guardianWaves.push(makeWave(this.nextId++, play.top + play.span * 0.52, spdBase + 22, 0, 23, 'crescent'));
+      this.guardianWaves.push(makeWave(this.nextId++, play.top + play.span * 0.80, spdBase - 12, -12, 22, 'orb'));
+    }
+
+    this.guardianWavesFired += 1;
+    this._spawnCrystalBurst(g.x - 28 * s, g.y, s * 1.15, {
+      light: '#fffbe0',
+      core: '#70f5ff',
+      dark: '#1c6d99'
+    });
+  };
+
+  Level1SkyGarden.prototype.checkGuardianWaveCollision = function (carpetHitbox) {
+    if (!carpetHitbox || this.guardianWaves.length === 0) return null;
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.guardianWaves.length; i += 1) {
+      var w = this.guardianWaves[i];
+      if (w.hit || w.resolved) continue;
+      var dx = w.x - cx;
+      var dy = w.y - cy;
+      var minDist = w.r + cr * 0.78;
+      if (dx * dx + dy * dy <= minDist * minDist) {
+        return w;
+      }
+    }
+    return null;
   };
 
   Level1SkyGarden.prototype.spawnPortal = function () {
@@ -1159,7 +1321,10 @@
     this.time += dt;
     this.distance += speed * dt;
     this.stageTransition = false;
-    if (this.levelNumber === 5 && !this.portalOpened) {
+    this.guardianJustSpawned = false;
+    this.guardianWaveDodgedNow = 0;
+    this.guardianDefeatedNow = false;
+    if (this.levelNumber === 5 && !this.portalOpened && !this.guardianSpawned) {
       var nextStage = this._computeStageForDistance(this.distance);
       if (nextStage > this.currentStage) {
         this.currentStage = nextStage;
@@ -1201,7 +1366,7 @@
       var offLeftEdge = obs.baseX + (obs.moveRangeX || 0) < -obs.width * 1.25;
       if (offLeftEdge) {
         this.obstacles.splice(i, 1);
-        if (!this.portalOpened) {
+        if (!this.portalOpened && !this.guardianSpawned) {
           var def;
           if (this.levelNumber === 5) {
             def = pattern[this.stagePatternIndex % pattern.length];
@@ -1363,7 +1528,7 @@
               color: '#fff19a'
             });
             if (this.canUnlockPortal() && !this.portalOpened) {
-              this.spawnPortal();
+              this._tryTriggerFinalPhase();
             }
           }
         }
@@ -1451,7 +1616,7 @@
       }
     }
 
-    // 3. Update Finish Portal once all 5 stars are collected
+    // 3. Update Finish Portal once unlocked
     if (this.portal && !this.portal.entered) {
       this.portal.pulse += dt * 3.2;
       this.portal.x -= speed * 0.92 * dt;
@@ -1459,6 +1624,116 @@
       var targetStopX = this.width * 0.78;
       if (this.portal.x < targetStopX) {
         this.portal.x = targetStopX;
+      }
+    }
+
+    // 3d. Update Level 5 Celestial Sky Guardian & Energy Waves
+    if (this.guardian && this.guardian.state !== 'gone') {
+      var gd = this.guardian;
+      gd.wingPhase += dt * (gd.state === 'charge' ? 5.6 : gd.state === 'victory' ? 4.2 : 3.2);
+      gd.auraPulse += dt * 3.8;
+      if (gd.state === 'enter') {
+        gd.x += (gd.targetX - gd.x) * Math.min(1, dt * 3.4);
+        gd.y = gd.baseY + Math.sin(this.time * 1.9) * Math.min(62, play.span * 0.16);
+        if (Math.abs(gd.x - gd.targetX) < 6) {
+          gd.x = gd.targetX;
+          gd.state = 'cooldown';
+          gd.stateTimer = 0.85;
+        }
+      } else if (gd.state === 'cooldown') {
+        gd.y = gd.baseY + Math.sin(this.time * 2.1) * Math.min(90, play.span * 0.25);
+        gd.stateTimer -= dt;
+        if (gd.stateTimer <= 0 && this.guardianWavesFired < this.guardianTotalWaves) {
+          gd.state = 'charge';
+          gd.stateTimer = 0;
+          gd.chargeProgress = 0;
+        }
+      } else if (gd.state === 'charge') {
+        // Gentle tracking toward carpet altitude during wind-up so player reads & dodges cleanly
+        var aimY = gd.baseY + Math.sin(this.time * 2.1) * Math.min(90, play.span * 0.25);
+        gd.y += (aimY - gd.y) * Math.min(1, dt * 4);
+        gd.stateTimer += dt;
+        gd.chargeProgress = Math.min(1, gd.stateTimer / GUARDIAN_CHARGE_DUR);
+        if (gd.stateTimer >= GUARDIAN_CHARGE_DUR) {
+          this._launchGuardianWave(typeof carpetX === 'number' ? (this._lastCarpetY || gd.y) : gd.y);
+          gd.state = 'cooldown';
+          gd.chargeProgress = 0;
+          gd.stateTimer = Math.max(0.95, GUARDIAN_COOLDOWN_DUR - this.guardianWavesFired * 0.06);
+        }
+      } else if (gd.state === 'victory') {
+        gd.victoryTimer += dt;
+        gd.y -= 28 * dt;
+        gd.alpha = Math.max(0, 1 - gd.victoryTimer / 1.5);
+        if (gd.victoryTimer >= 0.45 && !this.portalOpened) {
+          this.spawnPortal();
+        }
+        if (gd.victoryTimer >= 1.55) {
+          gd.state = 'gone';
+        }
+      }
+
+      // Move active energy waves & count dodged/resolved waves cleanly
+      var resolvedGroups = {};
+      for (i = this.guardianWaves.length - 1; i >= 0; i -= 1) {
+        var gw = this.guardianWaves[i];
+        gw.x += gw.vx * dt;
+        gw.y += gw.vy * dt;
+        gw.pulse += dt * 7;
+        // Gently bounce vertically inside playable sky band so waves remain visible & fair
+        if (gw.y < play.top + gw.r) {
+          gw.y = play.top + gw.r;
+          gw.vy = Math.abs(gw.vy);
+        } else if (gw.y > play.bottom - gw.r) {
+          gw.y = play.bottom - gw.r;
+          gw.vy = -Math.abs(gw.vy);
+        }
+        if (gw.hit || gw.x < -70) {
+          if (!gw.hit && !gw.resolved) {
+            gw.resolved = true;
+            this.guardianWavesDodged += 1;
+            this.guardianWaveDodgedNow += 1;
+            this.floatingTexts.push({
+              x: 92,
+              y: Math.max(96, Math.min(this.height - 64, gw.y)),
+              text: 'DODGED! +' + this.guardianWavePoints,
+              life: 0.95,
+              color: '#9efff0'
+            });
+          }
+          resolvedGroups[gw.waveGroup] = true;
+          this.guardianWaves.splice(i, 1);
+        }
+      }
+
+      // Check how many complete fired wave groups have cleared off-screen or dissipated
+      if (this.guardianWavesFired > 0 && gd.state !== 'victory' && gd.state !== 'gone') {
+        var activeGroups = {};
+        for (i = 0; i < this.guardianWaves.length; i += 1) {
+          activeGroups[this.guardianWaves[i].waveGroup] = true;
+        }
+        var doneCount = 0;
+        for (var gNum = 1; gNum <= this.guardianWavesFired; gNum += 1) {
+          if (!activeGroups[gNum]) doneCount += 1;
+        }
+        this.guardianWavesResolved = doneCount;
+        if (this.guardianWavesResolved >= this.guardianTotalWaves) {
+          gd.state = 'victory';
+          gd.victoryTimer = 0;
+          this.guardianDefeated = true;
+          this.guardianDefeatedNow = true;
+          this.guardianWaves = [];
+          // Grand multi-ring golden supernova celebration bursts!
+          this._spawnCrystalBurst(gd.x, gd.y, gd.scale * 2.1, { light: '#fffbe0', core: '#ffd84d', dark: '#a86b10' });
+          this._spawnCrystalBurst(gd.x - 40, gd.y - 40, gd.scale * 1.4, { light: '#e8fdff', core: '#6ef5ff', dark: '#1a6899' });
+          this._spawnCrystalBurst(gd.x + 30, gd.y + 38, gd.scale * 1.4, { light: '#fff2fa', core: '#ff8fd6', dark: '#8c2262' });
+          this.floatingTexts.push({
+            x: Math.min(this.width - 140, gd.x),
+            y: Math.max(100, gd.y - 54),
+            text: 'GUARDIAN BLESSED! +' + this.guardianVictoryBonus,
+            life: 1.9,
+            color: '#fff4a8'
+          });
+        }
       }
     }
 
@@ -1628,9 +1903,9 @@
       }
     }
 
-    // Unlock Final Storm Exit Portal if all stars, crystals AND locked gates are now complete!
+    // Unlock Final Storm Exit Portal (or Guardian Duel on Level 5!)
     if (this.canUnlockPortal() && !this.portalOpened) {
-      this.spawnPortal();
+      this._tryTriggerFinalPhase();
     }
 
     return { activated: activated, openedGates: openedGates };
@@ -1763,7 +2038,7 @@
     }
 
     if (this.canUnlockPortal() && !this.portalOpened) {
-      this.spawnPortal();
+      this._tryTriggerFinalPhase();
     }
 
     return collectedNow;
@@ -1815,9 +2090,9 @@
       });
     }
 
-    // Unlock Crystal Exit Portal when ALL required crystals AND stars are gathered!
+    // Unlock Crystal Exit Portal (or Guardian Duel on Level 5!) when ALL requirements are gathered!
     if (this.canUnlockPortal() && !this.portalOpened) {
-      this.spawnPortal();
+      this._tryTriggerFinalPhase();
     }
 
     return { items: items, bonusAwarded: bonusAwarded };
@@ -1957,6 +2232,16 @@
     if (obs.type === 'lightning' && obs.zone) {
       obs.zone.hitThisCycle = true;
       obs.zone.hit = true;
+      return;
+    }
+    if (obs.type === 'energyWave') {
+      obs.hit = true;
+      obs.resolved = true;
+      this._spawnCrystalBurst(obs.x, obs.y, obs.scale || 1, {
+        light: '#fffbe0',
+        core: '#68f2ff',
+        dark: '#186292'
+      });
       return;
     }
     obs.hit = true;
@@ -2113,6 +2398,14 @@
       } else {
         this._drawPortal(ctx, this.portal, time);
       }
+    }
+
+    // Draw Level 5 Celestial Sky Guardian & magical energy waves
+    if (this.guardian && this.guardian.state !== 'gone') {
+      this._drawGuardian(ctx, this.guardian, time);
+    }
+    for (i = 0; i < this.guardianWaves.length; i += 1) {
+      this._drawGuardianWave(ctx, this.guardianWaves[i], time);
     }
 
     // Draw star collection burst VFX
@@ -2427,6 +2720,231 @@
     var orbAngle = time * 2.8 + st.phase;
     ctx.fillStyle = '#ffffff';
     this._drawFourPointStar(ctx, Math.cos(orbAngle) * 26 * s, Math.sin(orbAngle) * 14 * s, 5 * s, time * 2);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawGuardian = function (ctx, gd, time) {
+    var s = gd.scale;
+    var charge = gd.chargeProgress || 0;
+    var victory = gd.state === 'victory';
+
+    ctx.save();
+    ctx.translate(gd.x, gd.y);
+    ctx.globalAlpha = Math.max(0, Math.min(1, gd.alpha));
+
+    // Grand celestial aura behind the Guardian
+    var auraR = (victory ? 168 : 118 + charge * 26) * s;
+    var aura = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, auraR);
+    aura.addColorStop(0, victory ? 'rgba(255, 248, 196, 0.92)' : (charge > 0 ? 'rgba(130, 248, 255, 0.8)' : 'rgba(255, 232, 148, 0.65)'));
+    aura.addColorStop(0.5, victory ? 'rgba(255, 212, 92, 0.52)' : 'rgba(132, 196, 255, 0.28)');
+    aura.addColorStop(1, 'rgba(120, 180, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rotating sacred golden rune halo behind back
+    ctx.save();
+    ctx.rotate(time * (charge > 0 ? 1.9 : 0.7));
+    ctx.strokeStyle = victory ? 'rgba(255, 246, 178, 0.92)' : 'rgba(255, 224, 122, 0.68)';
+    ctx.lineWidth = Math.max(1.8, 2.8 * s);
+    ctx.beginPath();
+    ctx.arc(0, 0, 56 * s, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([7 * s, 7 * s]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 68 * s, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (var rk = 0; rk < 8; rk += 1) {
+      var ra = (rk * Math.PI * 2) / 8;
+      ctx.fillStyle = rk % 2 === 0 ? '#fff6c2' : '#7ef8ff';
+      this._drawFourPointStar(ctx, Math.cos(ra) * 62 * s, Math.sin(ra) * 62 * s, 6 * s, time * 2);
+    }
+    ctx.restore();
+
+    // 6 sweeping animated celestial light wings (3 left, 3 right)
+    var wingDefs = [
+      { angle: -0.58, len: 92, width: 22, speedOff: 0.0 },
+      { angle: -0.18, len: 82, width: 20, speedOff: 0.6 },
+      { angle: 0.24, len: 68, width: 17, speedOff: 1.2 }
+    ];
+    for (var side = -1; side <= 1; side += 2) {
+      for (var w = 0; w < wingDefs.length; w += 1) {
+        var wd = wingDefs[w];
+        var flap = Math.sin(gd.wingPhase + wd.speedOff) * 0.2;
+        ctx.save();
+        ctx.scale(side, 1);
+        ctx.rotate(wd.angle + flap);
+        var wg = ctx.createLinearGradient(0, 0, wd.len * s, 0);
+        wg.addColorStop(0, 'rgba(255, 248, 214, 0.96)');
+        wg.addColorStop(0.55, w === 1 ? 'rgba(130, 244, 255, 0.85)' : 'rgba(255, 224, 118, 0.85)');
+        wg.addColorStop(1, 'rgba(255, 248, 214, 0.08)');
+        ctx.fillStyle = wg;
+        ctx.beginPath();
+        ctx.moveTo(8 * s, 0);
+        ctx.quadraticCurveTo(wd.len * 0.5 * s, -wd.width * s, wd.len * s, -4 * s);
+        ctx.quadraticCurveTo(wd.len * 0.58 * s, wd.width * 0.65 * s, 8 * s, 4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Flowing ivory-and-gold celestial robe torso
+    var robeGrad = ctx.createLinearGradient(0, -34 * s, 0, 62 * s);
+    robeGrad.addColorStop(0, '#fffdf5');
+    robeGrad.addColorStop(0.45, '#f2dfb0');
+    robeGrad.addColorStop(1, '#5882c4');
+    ctx.fillStyle = robeGrad;
+    ctx.beginPath();
+    ctx.moveTo(-22 * s, -10 * s);
+    ctx.quadraticCurveTo(0, -28 * s, 22 * s, -10 * s);
+    ctx.lineTo(30 * s + Math.sin(time * 3.5) * 4 * s, 54 * s);
+    ctx.quadraticCurveTo(0, 66 * s, -30 * s + Math.sin(time * 3.5) * 4 * s, 54 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ffd970';
+    ctx.lineWidth = Math.max(1.6, 2.4 * s);
+    ctx.stroke();
+
+    // Glowing cyan-gold heart crystal core on chest
+    var corePulse = 1 + 0.16 * Math.sin(gd.auraPulse) + charge * 0.35;
+    ctx.fillStyle = charge > 0 ? '#a8ffff' : '#6ef2ff';
+    ctx.beginPath();
+    ctx.moveTo(0, -14 * s * corePulse);
+    ctx.lineTo(10 * s * corePulse, 2 * s);
+    ctx.lineTo(0, 18 * s * corePulse);
+    ctx.lineTo(-10 * s * corePulse, 2 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Serene glowing head & gilded sun crown
+    ctx.fillStyle = '#fff9ec';
+    ctx.beginPath();
+    ctx.arc(0, -32 * s, 16 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd970';
+    ctx.lineWidth = Math.max(1.5, 2.2 * s);
+    ctx.stroke();
+
+    // Luminous calm eyes
+    ctx.fillStyle = charge > 0 ? '#32e8ff' : '#2a689e';
+    ctx.beginPath();
+    ctx.ellipse(-6 * s, -33 * s, 2.8 * s, 3.6 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(4 * s, -33 * s, 2.8 * s, 3.6 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floating golden crown halo above head
+    ctx.strokeStyle = '#ffe582';
+    ctx.lineWidth = Math.max(2, 3.2 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, -54 * s, 19 * s, 6 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Clear telegraph charge orb in front of Guardian before launching each wave!
+    if (gd.state === 'charge' && charge > 0) {
+      var orbR = (10 + charge * 26) * s;
+      var og = ctx.createRadialGradient(-44 * s, 0, 2, -44 * s, 0, orbR * 1.4);
+      og.addColorStop(0, '#ffffff');
+      og.addColorStop(0.5, '#7af7ff');
+      og.addColorStop(1, 'rgba(122, 247, 255, 0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(-44 * s, 0, orbR * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle dashed aim warning line
+      ctx.strokeStyle = 'rgba(130, 248, 255, ' + (0.28 + charge * 0.42).toFixed(2) + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(-44 * s, 0);
+      ctx.lineTo(-220 * s, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Progress pill beneath the Guardian showing remaining waves to survive
+    if (!victory) {
+      var barW = 92 * s;
+      var barY = 82 * s;
+      var doneFrac = Math.max(0, Math.min(1, this.guardianWavesResolved / Math.max(1, this.guardianTotalWaves)));
+      ctx.fillStyle = 'rgba(22, 18, 48, 0.86)';
+      ctx.strokeStyle = '#ffd970';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-barW * 0.5, barY - 12 * s, barW, 24 * s, 9 * s);
+      } else {
+        ctx.rect(-barW * 0.5, barY - 12 * s, barW, 24 * s);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff3c4';
+      ctx.font = 'bold ' + Math.round(10 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('WAVE ' + this.guardianWavesResolved + '/' + this.guardianTotalWaves, 0, barY - 1 * s);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fillRect(-barW * 0.42, barY + 4 * s, barW * 0.84, 4 * s);
+      ctx.fillStyle = '#6ef5ff';
+      ctx.fillRect(-barW * 0.42, barY + 4 * s, barW * 0.84 * doneFrac, 4 * s);
+    }
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawGuardianWave = function (ctx, wave, time) {
+    var s = wave.scale || 1;
+    var r = wave.r;
+    var pulse = 0.92 + 0.08 * Math.sin(wave.pulse + time * 4);
+
+    ctx.save();
+    ctx.translate(wave.x, wave.y);
+
+    // Glowing halo trail behind every magical energy wave
+    var trail = ctx.createRadialGradient(12 * s, 0, 2, 12 * s, 0, r * 2.2);
+    trail.addColorStop(0, wave.kind === 'orb' ? 'rgba(255, 224, 118, 0.72)' : 'rgba(116, 246, 255, 0.78)');
+    trail.addColorStop(1, 'rgba(116, 246, 255, 0)');
+    ctx.fillStyle = trail;
+    ctx.beginPath();
+    ctx.arc(8 * s, 0, r * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (wave.kind === 'orb') {
+      // Radiant golden-cyan star orb
+      var og = ctx.createRadialGradient(-4 * s, -4 * s, 2, 0, 0, r * pulse);
+      og.addColorStop(0, '#ffffff');
+      og.addColorStop(0.45, '#ffe878');
+      og.addColorStop(1, '#2296cc');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff9d6';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    } else {
+      // Sweeping left-facing crescent energy slash!
+      ctx.strokeStyle = 'rgba(122, 248, 255, 0.92)';
+      ctx.lineWidth = Math.max(8, 12 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(r * 0.45, 0, r * 1.15 * pulse, Math.PI * 0.62, Math.PI * 1.38);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fffdf0';
+      ctx.lineWidth = Math.max(3, 5 * s);
+      ctx.beginPath();
+      ctx.arc(r * 0.45, 0, r * 1.15 * pulse, Math.PI * 0.66, Math.PI * 1.34);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe878';
+      this._drawFourPointStar(ctx, -r * 0.68, 0, 8 * s, time * 5);
+    }
 
     ctx.restore();
   };
