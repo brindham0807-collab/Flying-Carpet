@@ -1,0 +1,226 @@
+/* global window */
+(function (global) {
+  'use strict';
+
+  var STORAGE_KEY = 'g0437_flying_carpet_settings_v1';
+
+  var DEFAULT_SETTINGS = {
+    sky: 'dawn',
+    carpet: 'royal',
+    quality: 'high',
+    sensitivity: 100,
+    sound: true,
+    ambience: true,
+    touch: 'auto'
+  };
+
+  var SKY_THEMES = {
+    dawn: {
+      name: 'Golden Dawn',
+      skyStops: [
+        [0.0, '#1f3670'],
+        [0.32, '#4e64a8'],
+        [0.64, '#b87fa3'],
+        [0.86, '#f2a879'],
+        [1.0, '#ffd89b']
+      ],
+      sun: { x: 0.72, y: 0.34, radius: 58, core: '#fff9df', glow: 'rgba(255, 214, 128, 0.55)', outer: 'rgba(255, 166, 102, 0)' },
+      rayColor: 'rgba(255, 232, 175, 0.08)',
+      starAlpha: 0.25,
+      aurora: false,
+      cloudFar: { top: '#fde7d8', mid: '#e2bfd0', bottom: '#b797be' },
+      cloudMid: { top: '#fff6e8', mid: '#f3d1c9', bottom: '#ba99c0' },
+      cloudNear: { top: 'rgba(255, 248, 232, 0.85)', bottom: 'rgba(220, 185, 210, 0.42)' },
+      island: {
+        grassTop: '#6ec477',
+        grassMid: '#489b63',
+        grassDark: '#2c6d4f',
+        rockLight: '#9c7d83',
+        rockMid: '#6f596b',
+        rockDark: '#473950',
+        foliageLight: '#8be086',
+        foliageMid: '#4aa366',
+        foliageDark: '#296348',
+        trunk: '#5b3f3e',
+        waterfall: 'rgba(176, 241, 255, 0.72)',
+        crystal: '#ffe285',
+        crystalGlow: 'rgba(255, 224, 120, 0.55)',
+        rim: 'rgba(255, 219, 155, 0.48)'
+      },
+      haze: 'rgba(255, 210, 170, 0.22)',
+      moteColor: '255, 236, 178'
+    },
+    day: {
+      name: 'Sky Kingdom',
+      skyStops: [
+        [0.0, '#1e69c4'],
+        [0.36, '#4396e6'],
+        [0.7, '#82c8f7'],
+        [1.0, '#d9f3ff']
+      ],
+      sun: { x: 0.76, y: 0.22, radius: 52, core: '#ffffff', glow: 'rgba(255, 250, 210, 0.62)', outer: 'rgba(255, 240, 180, 0)' },
+      rayColor: 'rgba(255, 255, 235, 0.09)',
+      starAlpha: 0,
+      aurora: false,
+      cloudFar: { top: '#ffffff', mid: '#e3f3ff', bottom: '#b7daf7' },
+      cloudMid: { top: '#ffffff', mid: '#e8f5ff', bottom: '#a9cff0' },
+      cloudNear: { top: 'rgba(255, 255, 255, 0.88)', bottom: 'rgba(182, 220, 250, 0.42)' },
+      island: {
+        grassTop: '#76d96a',
+        grassMid: '#4cb559',
+        grassDark: '#2f8249',
+        rockLight: '#b3957f',
+        rockMid: '#866b60',
+        rockDark: '#594545',
+        foliageLight: '#9cf07a',
+        foliageMid: '#4db85f',
+        foliageDark: '#2a7545',
+        trunk: '#694938',
+        waterfall: 'rgba(180, 246, 255, 0.78)',
+        crystal: '#8cf2ff',
+        crystalGlow: 'rgba(120, 238, 255, 0.5)',
+        rim: 'rgba(255, 255, 255, 0.52)'
+      },
+      haze: 'rgba(215, 245, 255, 0.25)',
+      moteColor: '255, 252, 225'
+    },
+    twilight: {
+      name: 'Mystic Twilight',
+      skyStops: [
+        [0.0, '#0c1233'],
+        [0.34, '#1f235c'],
+        [0.68, '#4d3678'],
+        [0.9, '#8b4d8a'],
+        [1.0, '#c6718c']
+      ],
+      sun: { x: 0.74, y: 0.24, radius: 46, core: '#f4f7ff', glow: 'rgba(176, 206, 255, 0.52)', outer: 'rgba(120, 150, 255, 0)' },
+      rayColor: 'rgba(165, 210, 255, 0.06)',
+      starAlpha: 0.92,
+      aurora: true,
+      cloudFar: { top: '#b29bd8', mid: '#6f5c9c', bottom: '#43386b' },
+      cloudMid: { top: '#c9b4ea', mid: '#7d68ad', bottom: '#473a70' },
+      cloudNear: { top: 'rgba(195, 174, 235, 0.55)', bottom: 'rgba(72, 56, 118, 0.35)' },
+      island: {
+        grassTop: '#56b599',
+        grassMid: '#378279',
+        grassDark: '#205259',
+        rockLight: '#7b6c94',
+        rockMid: '#51446b',
+        rockDark: '#2f2745',
+        foliageLight: '#6edcb8',
+        foliageMid: '#32917b',
+        foliageDark: '#1b5752',
+        trunk: '#3e324a',
+        waterfall: 'rgba(155, 235, 255, 0.68)',
+        crystal: '#9efcff',
+        crystalGlow: 'rgba(120, 240, 255, 0.68)',
+        rim: 'rgba(198, 224, 255, 0.38)'
+      },
+      haze: 'rgba(148, 120, 204, 0.22)',
+      moteColor: '185, 238, 255'
+    }
+  };
+
+  var CARPET_STYLES = {
+    royal: {
+      name: 'Royal Crimson',
+      primary: '#b91f3b',
+      deep: '#6e1026',
+      border: '#1c4d73',
+      gold: '#ffd66b',
+      goldDeep: '#c88318',
+      medallion: '#1b6d7c',
+      aura: 'rgba(255, 210, 98, 0.42)',
+      trail: ['#ffe596', '#ffaa47', '#fff6d1']
+    },
+    sapphire: {
+      name: 'Celestial Sapphire',
+      primary: '#1f53a6',
+      deep: '#10285e',
+      border: '#5e2c82',
+      gold: '#ffe28a',
+      goldDeep: '#c78c24',
+      medallion: '#26a9c4',
+      aura: 'rgba(130, 210, 255, 0.44)',
+      trail: ['#b8f0ff', '#ffe28a', '#ffffff']
+    },
+    emerald: {
+      name: 'Jade Mirage',
+      primary: '#167a63',
+      deep: '#0b4238',
+      border: '#1f495c',
+      gold: '#ffe182',
+      goldDeep: '#b87d1c',
+      medallion: '#d4842f',
+      aura: 'rgba(125, 245, 198, 0.4)',
+      trail: ['#aaffd9', '#ffe182', '#e8fff5']
+    },
+    amethyst: {
+      name: 'Amethyst Dusk',
+      primary: '#6f2f96',
+      deep: '#3c1559',
+      border: '#992c6a',
+      gold: '#ffd984',
+      goldDeep: '#bf7c24',
+      medallion: '#32a0ad',
+      aura: 'rgba(220, 155, 255, 0.44)',
+      trail: ['#f1c4ff', '#ffe194', '#fff5ff']
+    }
+  };
+
+  var QUALITY_PRESETS = {
+    high: { maxDpr: 2, particleScale: 1.0, cloudScale: 1.0, moteCount: 38 },
+    medium: { maxDpr: 1.5, particleScale: 0.7, cloudScale: 0.8, moteCount: 24 },
+    low: { maxDpr: 1.25, particleScale: 0.45, cloudScale: 0.65, moteCount: 14 }
+  };
+
+  function sanitizeSettings(raw) {
+    var result = Object.assign({}, DEFAULT_SETTINGS);
+    if (!raw || typeof raw !== 'object') {
+      return result;
+    }
+    if (SKY_THEMES[raw.sky]) result.sky = raw.sky;
+    if (CARPET_STYLES[raw.carpet]) result.carpet = raw.carpet;
+    if (QUALITY_PRESETS[raw.quality]) result.quality = raw.quality;
+    if (typeof raw.sensitivity === 'number' && isFinite(raw.sensitivity)) {
+      result.sensitivity = Math.max(60, Math.min(150, Math.round(raw.sensitivity)));
+    }
+    if (typeof raw.sound === 'boolean') result.sound = raw.sound;
+    if (typeof raw.ambience === 'boolean') result.ambience = raw.ambience;
+    if (raw.touch === 'auto' || raw.touch === 'on' || raw.touch === 'off') {
+      result.touch = raw.touch;
+    }
+    return result;
+  }
+
+  function loadSettings() {
+    try {
+      var stored = global.localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        return sanitizeSettings(JSON.parse(stored));
+      }
+    } catch (_err) {
+      // Ignore storage errors (private browsing, file:// restrictions, etc.)
+    }
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+
+  function saveSettings(settings) {
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeSettings(settings)));
+    } catch (_err) {
+      // Non-fatal
+    }
+  }
+
+  global.G0437 = global.G0437 || {};
+  global.G0437.config = {
+    DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    SKY_THEMES: SKY_THEMES,
+    CARPET_STYLES: CARPET_STYLES,
+    QUALITY_PRESETS: QUALITY_PRESETS,
+    sanitizeSettings: sanitizeSettings,
+    loadSettings: loadSettings,
+    saveSettings: saveSettings
+  };
+})(window);

@@ -1,0 +1,698 @@
+/* global window */
+(function (global) {
+  'use strict';
+
+  function rand(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function World(width, height) {
+    this.width = width || 1280;
+    this.height = height || 720;
+    this.time = 0;
+    this.scrollSpeed = 48;
+    this.stars = [];
+    this.cloudsFar = [];
+    this.cloudsMid = [];
+    this.cloudsNear = [];
+    this.islandsFar = [];
+    this.islandsMid = [];
+    this.birds = [];
+    this.motes = [];
+    this._initEntities();
+  }
+
+  World.prototype._initEntities = function () {
+    var i;
+    this.stars = [];
+    for (i = 0; i < 65; i += 1) {
+      this.stars.push({
+        x: Math.random(),
+        y: Math.random() * 0.62,
+        r: rand(0.7, 2.1),
+        phase: rand(0, Math.PI * 2),
+        speed: rand(1.1, 2.9)
+      });
+    }
+
+    this.cloudsFar = [];
+    for (i = 0; i < 7; i += 1) {
+      this.cloudsFar.push(this._makeCloud('far', rand(0, this.width * 1.2)));
+    }
+
+    this.cloudsMid = [];
+    for (i = 0; i < 6; i += 1) {
+      this.cloudsMid.push(this._makeCloud('mid', rand(0, this.width * 1.25)));
+    }
+
+    this.cloudsNear = [];
+    for (i = 0; i < 3; i += 1) {
+      this.cloudsNear.push(this._makeCloud('near', rand(0, this.width * 1.3)));
+    }
+
+    this.islandsFar = [
+      this._makeIsland('far', this.width * 0.22, this.height * 0.34, 0.56),
+      this._makeIsland('far', this.width * 0.72, this.height * 0.28, 0.48),
+      this._makeIsland('far', this.width * 1.08, this.height * 0.44, 0.52)
+    ];
+
+    this.islandsMid = [
+      this._makeIsland('mid', this.width * 0.16, this.height * 0.62, 0.88),
+      this._makeIsland('mid', this.width * 0.62, this.height * 0.68, 1.05),
+      this._makeIsland('mid', this.width * 1.06, this.height * 0.55, 0.78)
+    ];
+
+    this.birds = [];
+    for (i = 0; i < 5; i += 1) {
+      this.birds.push({
+        x: rand(0, this.width),
+        y: rand(this.height * 0.14, this.height * 0.48),
+        scale: rand(0.55, 1.0),
+        speed: rand(24, 46),
+        phase: rand(0, Math.PI * 2)
+      });
+    }
+
+    this.motes = [];
+    for (i = 0; i < 40; i += 1) {
+      this.motes.push({
+        x: rand(0, this.width),
+        y: rand(0, this.height),
+        r: rand(1.0, 2.8),
+        speedX: rand(12, 34),
+        speedY: rand(-14, -4),
+        phase: rand(0, Math.PI * 2),
+        alpha: rand(0.28, 0.82)
+      });
+    }
+  };
+
+  World.prototype._makeCloud = function (layer, x) {
+    var scale = layer === 'far' ? rand(0.75, 1.25) : layer === 'mid' ? rand(0.9, 1.45) : rand(1.15, 1.65);
+    var puffs = [];
+    var puffCount = layer === 'near' ? 4 : Math.floor(rand(4, 7));
+    var span = 120 * scale;
+    for (var i = 0; i < puffCount; i += 1) {
+      var t = puffCount === 1 ? 0.5 : i / (puffCount - 1);
+      var arch = 1 - Math.pow((t - 0.5) * 2, 2);
+      puffs.push({
+        ox: (t - 0.5) * span + rand(-14, 14) * scale,
+        oy: -arch * rand(12, 30) * scale + rand(-4, 6) * scale,
+        r: (24 + arch * rand(18, 34)) * scale
+      });
+    }
+
+    var y;
+    if (layer === 'far') {
+      y = rand(this.height * 0.14, this.height * 0.56);
+    } else if (layer === 'mid') {
+      y = rand(this.height * 0.34, this.height * 0.82);
+    } else {
+      y = rand(this.height * 0.72, this.height * 0.96);
+    }
+
+    return {
+      layer: layer,
+      x: x,
+      y: y,
+      width: span + 90 * scale,
+      speed: layer === 'far' ? rand(10, 18) : layer === 'mid' ? rand(24, 38) : rand(62, 88),
+      puffs: puffs,
+      bobPhase: rand(0, Math.PI * 2)
+    };
+  };
+
+  World.prototype._makeIsland = function (layer, x, y, scale) {
+    var baseWidth = (layer === 'far' ? 165 : 210) * scale;
+    var rockDepth = (layer === 'far' ? 112 : 148) * scale;
+
+    // Generate sculpted rock underside vertices
+    var rockPoints = [];
+    var leftEdge = -baseWidth * 0.5;
+    var rightEdge = baseWidth * 0.5;
+    rockPoints.push({ x: leftEdge, y: 0 });
+    rockPoints.push({ x: leftEdge * 0.86, y: rockDepth * 0.34 });
+    rockPoints.push({ x: leftEdge * 0.62, y: rockDepth * 0.52 });
+    rockPoints.push({ x: leftEdge * 0.34, y: rockDepth * 0.82 });
+    rockPoints.push({ x: rand(-baseWidth * 0.08, baseWidth * 0.08), y: rockDepth });
+    rockPoints.push({ x: rightEdge * 0.32, y: rockDepth * 0.78 });
+    rockPoints.push({ x: rightEdge * 0.62, y: rockDepth * 0.5 });
+    rockPoints.push({ x: rightEdge * 0.88, y: rockDepth * 0.32 });
+    rockPoints.push({ x: rightEdge, y: 0 });
+
+    // Trees on top
+    var trees = [];
+    var treeCount = Math.floor(rand(2, layer === 'far' ? 4 : 5));
+    for (var i = 0; i < treeCount; i += 1) {
+      trees.push({
+        ox: rand(-baseWidth * 0.36, baseWidth * 0.36),
+        height: rand(26, 52) * scale,
+        radius: rand(14, 24) * scale,
+        hueShift: rand(-0.08, 0.08)
+      });
+    }
+
+    // Hanging vines
+    var vines = [];
+    var vineCount = layer === 'far' ? 2 : Math.floor(rand(3, 6));
+    for (var v = 0; v < vineCount; v += 1) {
+      vines.push({
+        ox: rand(-baseWidth * 0.38, baseWidth * 0.38),
+        len: rand(26, 62) * scale,
+        phase: rand(0, Math.PI * 2)
+      });
+    }
+
+    // Crystal spire or arch decoration
+    var hasCrystal = Math.random() < 0.72;
+    var hasWaterfall = layer === 'mid' ? Math.random() < 0.68 : Math.random() < 0.4;
+    var hasArch = layer === 'mid' && Math.random() < 0.45;
+
+    return {
+      layer: layer,
+      x: x,
+      y: y,
+      scale: scale,
+      width: baseWidth,
+      rockDepth: rockDepth,
+      rockPoints: rockPoints,
+      trees: trees,
+      vines: vines,
+      hasCrystal: hasCrystal,
+      crystalOx: rand(-baseWidth * 0.25, baseWidth * 0.25),
+      hasWaterfall: hasWaterfall,
+      waterfallOx: rand(-baseWidth * 0.2, baseWidth * 0.22),
+      hasArch: hasArch,
+      archOx: rand(-baseWidth * 0.14, baseWidth * 0.14),
+      bobPhase: rand(0, Math.PI * 2),
+      bobAmp: layer === 'far' ? rand(4, 8) : rand(6, 12),
+      speed: layer === 'far' ? rand(14, 22) : rand(32, 46)
+    };
+  };
+
+  World.prototype.resize = function (width, height) {
+    var prevW = this.width || width;
+    var prevH = this.height || height;
+    this.width = Math.max(320, width);
+    this.height = Math.max(240, height);
+    var sx = this.width / prevW;
+    var sy = this.height / prevH;
+
+    var scaleList = function (list) {
+      for (var i = 0; i < list.length; i += 1) {
+        list[i].x *= sx;
+        list[i].y *= sy;
+      }
+    };
+    scaleList(this.cloudsFar);
+    scaleList(this.cloudsMid);
+    scaleList(this.cloudsNear);
+    scaleList(this.islandsFar);
+    scaleList(this.islandsMid);
+    scaleList(this.birds);
+    scaleList(this.motes);
+  };
+
+  World.prototype.update = function (dt, speedFactor) {
+    this.time += dt;
+    var speedMul = speedFactor || 1;
+    var i, c, isl, b, m;
+
+    // Far clouds
+    for (i = 0; i < this.cloudsFar.length; i += 1) {
+      c = this.cloudsFar[i];
+      c.x -= c.speed * speedMul * dt;
+      if (c.x < -c.width) {
+        this.cloudsFar[i] = this._makeCloud('far', this.width + c.width * 0.65);
+      }
+    }
+
+    // Mid clouds
+    for (i = 0; i < this.cloudsMid.length; i += 1) {
+      c = this.cloudsMid[i];
+      c.x -= c.speed * speedMul * dt;
+      if (c.x < -c.width) {
+        this.cloudsMid[i] = this._makeCloud('mid', this.width + c.width * 0.7);
+      }
+    }
+
+    // Near foreground wisps
+    for (i = 0; i < this.cloudsNear.length; i += 1) {
+      c = this.cloudsNear[i];
+      c.x -= c.speed * speedMul * dt;
+      if (c.x < -c.width) {
+        this.cloudsNear[i] = this._makeCloud('near', this.width + c.width * 0.75 + rand(80, 260));
+      }
+    }
+
+    // Far islands
+    for (i = 0; i < this.islandsFar.length; i += 1) {
+      isl = this.islandsFar[i];
+      isl.x -= isl.speed * speedMul * dt;
+      if (isl.x < -isl.width * 0.9) {
+        this.islandsFar[i] = this._makeIsland(
+          'far',
+          this.width + rand(120, 280),
+          rand(this.height * 0.24, this.height * 0.48),
+          rand(0.42, 0.62)
+        );
+      }
+    }
+
+    // Mid islands
+    for (i = 0; i < this.islandsMid.length; i += 1) {
+      isl = this.islandsMid[i];
+      isl.x -= isl.speed * speedMul * dt;
+      if (isl.x < -isl.width * 0.9) {
+        this.islandsMid[i] = this._makeIsland(
+          'mid',
+          this.width + rand(140, 340),
+          rand(this.height * 0.48, this.height * 0.74),
+          rand(0.74, 1.08)
+        );
+      }
+    }
+
+    // Gliding distant birds
+    for (i = 0; i < this.birds.length; i += 1) {
+      b = this.birds[i];
+      b.x -= b.speed * speedMul * dt;
+      b.y += Math.sin(this.time * 1.4 + b.phase) * 6 * dt;
+      if (b.x < -40) {
+        b.x = this.width + rand(40, 200);
+        b.y = rand(this.height * 0.14, this.height * 0.46);
+      }
+    }
+
+    // Floating magic motes
+    for (i = 0; i < this.motes.length; i += 1) {
+      m = this.motes[i];
+      m.x -= m.speedX * speedMul * dt;
+      m.y += (m.speedY + Math.sin(this.time * 1.6 + m.phase) * 5) * dt;
+      if (m.x < -12) m.x = this.width + 12;
+      if (m.y < -12) {
+        m.y = this.height + 12;
+        m.x = rand(0, this.width);
+      }
+    }
+  };
+
+  World.prototype.drawBackground = function (ctx, theme, quality) {
+    var w = this.width;
+    var h = this.height;
+    var i;
+
+    // 1. Sky gradient
+    var skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+    for (i = 0; i < theme.skyStops.length; i += 1) {
+      skyGrad.addColorStop(theme.skyStops[i][0], theme.skyStops[i][1]);
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Twinkling stars
+    if (theme.starAlpha > 0) {
+      ctx.save();
+      for (i = 0; i < this.stars.length; i += 1) {
+        var st = this.stars[i];
+        var twinkle = 0.55 + 0.45 * Math.sin(this.time * st.speed + st.phase);
+        ctx.fillStyle = 'rgba(255, 252, 235, ' + (theme.starAlpha * twinkle).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. Soft aurora ribbon for Mystic Twilight
+    if (theme.aurora) {
+      this._drawAurora(ctx, w, h);
+    }
+
+    // 4. Sun or Moon with atmospheric rays
+    this._drawCelestialBody(ctx, w, h, theme);
+
+    // 5. Distant gliding birds
+    this._drawBirds(ctx, theme);
+
+    // 6. Far cloud layer
+    var farLimit = Math.max(3, Math.round(this.cloudsFar.length * quality.cloudScale));
+    for (i = 0; i < farLimit; i += 1) {
+      this._drawCloud(ctx, this.cloudsFar[i], theme.cloudFar, 0.72);
+    }
+
+    // 7. Far floating islands
+    for (i = 0; i < this.islandsFar.length; i += 1) {
+      this._drawIsland(ctx, this.islandsFar[i], theme, 0.78);
+    }
+
+    // 8. Mid atmospheric haze
+    var hazeGrad = ctx.createLinearGradient(0, h * 0.45, 0, h);
+    hazeGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    hazeGrad.addColorStop(1, theme.haze);
+    ctx.fillStyle = hazeGrad;
+    ctx.fillRect(0, h * 0.45, w, h * 0.55);
+
+    // 9. Mid cloud layer
+    var midLimit = Math.max(3, Math.round(this.cloudsMid.length * quality.cloudScale));
+    for (i = 0; i < midLimit; i += 1) {
+      this._drawCloud(ctx, this.cloudsMid[i], theme.cloudMid, 0.88);
+    }
+
+    // 10. Hero mid floating islands
+    for (i = 0; i < this.islandsMid.length; i += 1) {
+      this._drawIsland(ctx, this.islandsMid[i], theme, 1.0);
+    }
+  };
+
+  World.prototype.drawForeground = function (ctx, theme, quality) {
+    var i;
+    // Soft foreground drifting cloud wisps
+    var nearLimit = Math.max(1, Math.round(this.cloudsNear.length * quality.cloudScale));
+    for (i = 0; i < nearLimit; i += 1) {
+      var c = this.cloudsNear[i];
+      ctx.save();
+      ctx.globalAlpha = 0.46;
+      this._drawCloud(ctx, c, theme.cloudNear, 0.55);
+      ctx.restore();
+    }
+
+    // Ambient floating golden magic motes
+    var moteLimit = Math.min(this.motes.length, quality.moteCount);
+    ctx.save();
+    for (i = 0; i < moteLimit; i += 1) {
+      var m = this.motes[i];
+      var pulse = 0.55 + 0.45 * Math.sin(this.time * 2.4 + m.phase);
+      ctx.fillStyle = 'rgba(' + theme.moteColor + ', ' + (m.alpha * pulse).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  World.prototype._drawAurora = function (ctx, w, h) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    var grad = ctx.createLinearGradient(0, h * 0.06, w, h * 0.34);
+    grad.addColorStop(0, 'rgba(92, 232, 198, 0)');
+    grad.addColorStop(0.32, 'rgba(92, 232, 198, 0.14)');
+    grad.addColorStop(0.6, 'rgba(138, 130, 255, 0.16)');
+    grad.addColorStop(1, 'rgba(195, 118, 255, 0)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.18);
+    for (var x = 0; x <= w; x += 64) {
+      var wave = Math.sin(x * 0.005 + this.time * 0.35) * 26 + Math.cos(x * 0.009 - this.time * 0.2) * 14;
+      ctx.lineTo(x, h * 0.16 + wave);
+    }
+    for (var x2 = w; x2 >= 0; x2 -= 64) {
+      var wave2 = Math.sin(x2 * 0.005 + this.time * 0.35 + 0.8) * 32;
+      ctx.lineTo(x2, h * 0.3 + wave2);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  World.prototype._drawCelestialBody = function (ctx, w, h, theme) {
+    var cx = theme.sun.x * w;
+    var cy = theme.sun.y * h;
+    var r = theme.sun.radius * Math.max(0.75, Math.min(1.25, Math.min(w, h) / 720));
+
+    // Soft rotating sunbeams
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.time * 0.025);
+    ctx.fillStyle = theme.rayColor;
+    var rays = 10;
+    var rayLen = Math.max(w, h) * 0.52;
+    for (var i = 0; i < rays; i += 1) {
+      ctx.rotate((Math.PI * 2) / rays);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-rayLen * 0.08, -rayLen);
+      ctx.lineTo(rayLen * 0.08, -rayLen);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Outer halo
+    var halo = ctx.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 4.4);
+    halo.addColorStop(0, theme.sun.glow);
+    halo.addColorStop(1, theme.sun.outer);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 4.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core disc
+    ctx.fillStyle = theme.sun.core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crescent crater touch on Twilight moon
+    if (theme.aurora) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(130, 152, 210, 0.24)';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.26, cy - r * 0.14, r * 0.22, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.22, cy + r * 0.2, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+
+  World.prototype._drawBirds = function (ctx, theme) {
+    ctx.save();
+    ctx.strokeStyle = theme.aurora ? 'rgba(220, 232, 255, 0.45)' : 'rgba(56, 42, 74, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (var i = 0; i < this.birds.length; i += 1) {
+      var b = this.birds[i];
+      var flap = Math.sin(this.time * 5.2 + b.phase) * 5 * b.scale;
+      var wing = 9 * b.scale;
+      ctx.beginPath();
+      ctx.moveTo(b.x - wing, b.y + flap);
+      ctx.quadraticCurveTo(b.x - wing * 0.45, b.y - 5 * b.scale, b.x, b.y);
+      ctx.quadraticCurveTo(b.x + wing * 0.45, b.y - 5 * b.scale, b.x + wing, b.y + flap);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  World.prototype._drawCloud = function (ctx, cloud, palette, opacity) {
+    var bobY = Math.sin(this.time * 0.65 + cloud.bobPhase) * 3.5;
+    var x = cloud.x;
+    var y = cloud.y + bobY;
+    var i, p;
+
+    ctx.save();
+    ctx.globalAlpha *= opacity;
+
+    // Soft underside shadow puff
+    ctx.fillStyle = palette.bottom;
+    ctx.beginPath();
+    for (i = 0; i < cloud.puffs.length; i += 1) {
+      p = cloud.puffs[i];
+      ctx.moveTo(x + p.ox + p.r, y + p.oy + p.r * 0.16);
+      ctx.arc(x + p.ox, y + p.oy + p.r * 0.16, p.r * 0.96, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Mid tone body
+    if (palette.mid) {
+      ctx.fillStyle = palette.mid;
+      ctx.beginPath();
+      for (i = 0; i < cloud.puffs.length; i += 1) {
+        p = cloud.puffs[i];
+        ctx.moveTo(x + p.ox + p.r, y + p.oy);
+        ctx.arc(x + p.ox, y + p.oy, p.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    // Sunlit crown highlight
+    ctx.fillStyle = palette.top;
+    ctx.beginPath();
+    for (i = 0; i < cloud.puffs.length; i += 1) {
+      p = cloud.puffs[i];
+      ctx.moveTo(x + p.ox + p.r * 0.84, y + p.oy - p.r * 0.18);
+      ctx.arc(x + p.ox, y + p.oy - p.r * 0.18, p.r * 0.84, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    ctx.restore();
+  };
+
+  World.prototype._drawIsland = function (ctx, isl, theme, opacity) {
+    var pal = theme.island;
+    var s = isl.scale;
+    var x = isl.x;
+    var y = isl.y + Math.sin(this.time * 0.9 + isl.bobPhase) * isl.bobAmp;
+    var w = isl.width;
+    var i;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(x, y);
+
+    // 1. Waterfall behind lower crags
+    if (isl.hasWaterfall) {
+      var wfX = isl.waterfallOx;
+      var wfW = 14 * s;
+      var wfLen = isl.rockDepth * 1.48;
+      var wfGrad = ctx.createLinearGradient(0, 0, 0, wfLen);
+      wfGrad.addColorStop(0, pal.waterfall);
+      wfGrad.addColorStop(0.7, pal.waterfall);
+      wfGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = wfGrad;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(wfX - wfW * 0.5, 4 * s, wfW, wfLen, wfW * 0.45);
+      } else {
+        ctx.rect(wfX - wfW * 0.5, 4 * s, wfW, wfLen);
+      }
+      ctx.fill();
+
+      // Animated shimmering water streaks
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.lineWidth = Math.max(1, 1.8 * s);
+      for (var st = 0; st < 2; st += 1) {
+        var offset = ((this.time * 90 + st * 42) % (wfLen * 0.85));
+        ctx.beginPath();
+        ctx.moveTo(wfX + (st === 0 ? -2.4 : 2.6) * s, offset);
+        ctx.lineTo(wfX + (st === 0 ? -2.4 : 2.6) * s, offset + 18 * s);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Hanging swaying vines
+    ctx.strokeStyle = pal.grassDark;
+    ctx.lineWidth = Math.max(1.2, 2.2 * s);
+    ctx.lineCap = 'round';
+    for (i = 0; i < isl.vines.length; i += 1) {
+      var v = isl.vines[i];
+      var sway = Math.sin(this.time * 1.6 + v.phase) * 7 * s;
+      ctx.beginPath();
+      ctx.moveTo(v.ox, 4 * s);
+      ctx.quadraticCurveTo(v.ox + sway * 0.6, v.len * 0.5, v.ox + sway, v.len);
+      ctx.stroke();
+    }
+
+    // 3. Sculpted rocky underside
+    var rockGrad = ctx.createLinearGradient(-w * 0.4, 0, w * 0.4, isl.rockDepth);
+    rockGrad.addColorStop(0, pal.rockLight);
+    rockGrad.addColorStop(0.55, pal.rockMid);
+    rockGrad.addColorStop(1, pal.rockDark);
+    ctx.fillStyle = rockGrad;
+    ctx.beginPath();
+    ctx.moveTo(isl.rockPoints[0].x, isl.rockPoints[0].y);
+    for (i = 1; i < isl.rockPoints.length; i += 1) {
+      ctx.lineTo(isl.rockPoints[i].x, isl.rockPoints[i].y);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Faceted rock highlight plane
+    ctx.fillStyle = pal.rim;
+    ctx.beginPath();
+    ctx.moveTo(isl.rockPoints[0].x, 0);
+    ctx.lineTo(isl.rockPoints[1].x, isl.rockPoints[1].y);
+    ctx.lineTo(-w * 0.08, isl.rockDepth * 0.72);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ancient stone arch ruin (on selected mid islands)
+    if (isl.hasArch) {
+      var ax = isl.archOx;
+      ctx.fillStyle = pal.rockLight;
+      ctx.fillRect(ax - 22 * s, -44 * s, 9 * s, 44 * s);
+      ctx.fillRect(ax + 13 * s, -44 * s, 9 * s, 44 * s);
+      ctx.beginPath();
+      ctx.arc(ax, -44 * s, 22 * s, Math.PI, 0);
+      ctx.lineWidth = 8 * s;
+      ctx.strokeStyle = pal.rockLight;
+      ctx.stroke();
+    }
+
+    // 4. Stylized fantasy trees
+    for (i = 0; i < isl.trees.length; i += 1) {
+      var tr = isl.trees[i];
+      ctx.fillStyle = pal.trunk;
+      ctx.fillRect(tr.ox - 3.5 * s, -tr.height * 0.65, 7 * s, tr.height * 0.75);
+
+      ctx.fillStyle = pal.foliageDark;
+      ctx.beginPath();
+      ctx.arc(tr.ox + 2 * s, -tr.height * 0.72, tr.radius * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.foliageMid;
+      ctx.beginPath();
+      ctx.arc(tr.ox, -tr.height * 0.84, tr.radius * 0.96, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.foliageLight;
+      ctx.beginPath();
+      ctx.arc(tr.ox - tr.radius * 0.25, -tr.height * 0.94, tr.radius * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Glowing magic crystal spire
+    if (isl.hasCrystal) {
+      var crX = isl.crystalOx;
+      var crH = 38 * s;
+      var glowR = 34 * s;
+      var glow = ctx.createRadialGradient(crX, -crH * 0.55, 2, crX, -crH * 0.55, glowR);
+      glow.addColorStop(0, pal.crystalGlow);
+      glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(crX, -crH * 0.55, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pal.crystal;
+      ctx.beginPath();
+      ctx.moveTo(crX, -crH);
+      ctx.lineTo(crX + 10 * s, -crH * 0.4);
+      ctx.lineTo(crX + 6 * s, 2 * s);
+      ctx.lineTo(crX - 6 * s, 2 * s);
+      ctx.lineTo(crX - 10 * s, -crH * 0.4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(crX, -crH);
+      ctx.lineTo(crX - 10 * s, -crH * 0.4);
+      ctx.lineTo(crX - 1 * s, -crH * 0.3);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 6. Lush grassy rounded crown cap
+    ctx.fillStyle = pal.grassDark;
+    ctx.beginPath();
+    ctx.ellipse(0, 6 * s, w * 0.53, 18 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = pal.grassMid;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.52, 16 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = pal.grassTop;
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.04, -5 * s, w * 0.46, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  };
+
+  global.G0437 = global.G0437 || {};
+  global.G0437.World = World;
+})(window);

@@ -1,0 +1,193 @@
+/* global window */
+(function (global) {
+  'use strict';
+
+  function SoundEngine() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.ambienceGain = null;
+    this.enabled = true;
+    this.ambienceEnabled = true;
+    this.ambienceActive = false;
+    this.chordTimer = null;
+    this.chordIndex = 0;
+    this.lastBoostTime = 0;
+  }
+
+  SoundEngine.prototype.unlock = function () {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(function () {});
+      }
+      return true;
+    }
+    try {
+      var AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return false;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.enabled ? 0.35 : 0;
+      this.masterGain.connect(this.ctx.destination);
+
+      this.ambienceGain = this.ctx.createGain();
+      this.ambienceGain.gain.value = 0;
+      this.ambienceGain.connect(this.masterGain);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  };
+
+  SoundEngine.prototype.setPreferences = function (soundEnabled, ambienceEnabled) {
+    this.enabled = !!soundEnabled;
+    this.ambienceEnabled = !!ambienceEnabled;
+    if (this.ctx && this.masterGain) {
+      var now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(this.enabled ? 0.35 : 0, now, 0.08);
+    }
+    this.updateAmbience();
+  };
+
+  SoundEngine.prototype.setAmbienceActive = function (active) {
+    this.ambienceActive = !!active;
+    this.updateAmbience();
+  };
+
+  SoundEngine.prototype.updateAmbience = function () {
+    var shouldPlay = this.enabled && this.ambienceEnabled && this.ambienceActive && this.ctx;
+    if (this.ctx && this.ambienceGain) {
+      var now = this.ctx.currentTime;
+      this.ambienceGain.gain.cancelScheduledValues(now);
+      this.ambienceGain.gain.setTargetAtTime(shouldPlay ? 0.24 : 0, now, 0.35);
+    }
+    if (shouldPlay && !this.chordTimer) {
+      this._playAmbientChord();
+      var self = this;
+      this.chordTimer = global.setInterval(function () {
+        if (self.enabled && self.ambienceEnabled && self.ambienceActive) {
+          self._playAmbientChord();
+        }
+      }, 4200);
+    } else if (!shouldPlay && this.chordTimer) {
+      global.clearInterval(this.chordTimer);
+      this.chordTimer = null;
+    }
+  };
+
+  SoundEngine.prototype._playAmbientChord = function () {
+    if (!this.ctx || !this.ambienceGain || this.ctx.state !== 'running') return;
+    // Dreamy Lydian-inspired sky chords
+    var chords = [
+      [261.63, 329.63, 392.0, 493.88],
+      [293.66, 369.99, 440.0, 523.25],
+      [220.0, 261.63, 329.63, 392.0],
+      [246.94, 329.63, 392.0, 493.88]
+    ];
+    var notes = chords[this.chordIndex % chords.length];
+    this.chordIndex += 1;
+    var now = this.ctx.currentTime;
+
+    for (var i = 0; i < notes.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var filter = this.ctx.createBiquadFilter();
+      var noteGain = this.ctx.createGain();
+
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(notes[i], now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(920, now);
+
+      var delay = i * 0.09;
+      noteGain.gain.setValueAtTime(0.0001, now + delay);
+      noteGain.gain.linearRampToValueAtTime(0.085, now + delay + 1.1);
+      noteGain.gain.exponentialRampToValueAtTime(0.0008, now + delay + 4.3);
+
+      osc.connect(filter);
+      filter.connect(noteGain);
+      noteGain.connect(this.ambienceGain);
+
+      osc.start(now + delay);
+      osc.stop(now + delay + 4.45);
+    }
+  };
+
+  SoundEngine.prototype.playClick = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var osc = this.ctx.createOscillator();
+    var gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(990, now + 0.075);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  };
+
+  SoundEngine.prototype.playStart = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var notes = [523.25, 659.25, 783.99, 1046.5];
+    for (var i = 0; i < notes.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.07;
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(notes[i], t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.48);
+    }
+  };
+
+  SoundEngine.prototype.playBoost = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var nowMs = Date.now();
+    if (nowMs - this.lastBoostTime < 280) return;
+    this.lastBoostTime = nowMs;
+
+    var now = this.ctx.currentTime;
+    var osc = this.ctx.createOscillator();
+    var gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.22);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  };
+
+  SoundEngine.prototype.dispose = function () {
+    if (this.chordTimer) {
+      global.clearInterval(this.chordTimer);
+      this.chordTimer = null;
+    }
+    if (this.ctx && this.ctx.close) {
+      this.ctx.close().catch(function () {});
+    }
+  };
+
+  global.G0437 = global.G0437 || {};
+  global.G0437.SoundEngine = SoundEngine;
+})(window);

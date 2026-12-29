@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3c72">
+  <meta name="description" content="g0437 Flying Carpet — A 2D fantasy sky adventure game crafted with HTML5, CSS, and Canvas.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>g0437 Flying Carpet</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="game-root" class="game-root">
+    <!-- Fullscreen 2D Fantasy Canvas -->
+    <canvas id="game-canvas" aria-label="g0437 Flying Carpet game canvas"></canvas>
+
+    <!-- Subtle atmospheric vignette -->
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- Main Menu Overlay -->
+    <main id="menu-overlay" class="overlay menu-overlay" aria-label="Main Menu">
+      <div class="menu-card">
+        <div class="title-crest" aria-hidden="true">
+          <svg viewBox="0 0 120 24" class="crest-svg">
+            <path d="M4 12 H44 M76 12 H116" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+            <path d="M60 2 L66 12 L60 22 L54 12 Z" fill="currentColor"/>
+            <circle cx="48" cy="12" r="2.2" fill="currentColor"/>
+            <circle cx="72" cy="12" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+
+        <p class="eyebrow">A 2D Fantasy Sky Voyage</p>
+        <h1 class="game-title">
+          <span class="title-code">g0437</span>
+          <span class="title-main">Flying Carpet</span>
+        </h1>
+        <p class="subtitle">Drift across sunlit clouds and ancient floating islands</p>
+
+        <nav class="menu-actions" aria-label="Game Navigation">
+          <button id="btn-start" type="button" class="btn btn-primary">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5.5v13l10-6.5z" fill="currentColor"/>
+            </svg>
+            <span>Start</span>
+          </button>
+
+          <button id="btn-instructions" type="button" class="btn btn-secondary">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5a1.25 1.25 0 1 1 0 2.5A1.25 1.25 0 0 1 12 7zm1.5 10h-3v-1.6h.75v-3.8H10.5V10h2.25v5.4h.75V17z" fill="currentColor"/>
+            </svg>
+            <span>Instructions</span>
+          </button>
+
+          <button id="btn-settings" type="button" class="btn btn-secondary">
+            <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19.14 12.94a7.9 7.9 0 0 0 .06-.94 7.9 7.9 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54a.49.49 0 0 0-.49-.41h-3.84a.49.49 0 0 0-.49.41l-.36 2.54c-.58.23-1.12.54-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.06.94c0 .32.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.4 1.04.71 1.62.94l.36 2.54c.05.24.25.41.49.41h3.84c.24 0 .44-.17.49-.41l.36-2.54c.58-.23 1.12-.54 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z" fill="currentColor"/>
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="phase-badge">Phase 1 &bull; Sky Sanctuary</div>
+      </div>
+    </main>
+
+    <!-- In-Game Minimal HUD -->
+    <header id="hud" class="hud hidden" aria-label="Game Heads-Up Display">
+      <div class="hud-left">
+        <div class="hud-pill">
+          <span class="hud-label">Phase</span>
+          <span class="hud-value">1 &bull; Free Flight</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Altitude</span>
+          <span id="hud-altitude" class="hud-value">420 m</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Speed</span>
+          <span id="hud-speed" class="hud-value">12 kt</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-hud-sound" type="button" class="icon-btn" aria-label="Toggle Sound" title="Toggle Sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" fill="currentColor"/>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button id="btn-hud-pause" type="button" class="icon-btn" aria-label="Pause Game" title="Pause (P / Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 5h4v14H6zm8 0h4v14h-4z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Gentle flight hint shown briefly after starting -->
+    <div id="flight-hint" class="flight-hint hidden" aria-live="polite">
+      Steer with <strong>Arrow Keys / WASD</strong> or <strong>Drag</strong> &bull; Hold <strong>Space</strong> to Boost
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Mobile Flight Controls">
+      <div class="touch-pad" aria-label="Directional Pad">
+        <button id="touch-up" type="button" class="touch-btn touch-up" aria-label="Fly Up">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7l-7 8h14z" fill="currentColor"/></svg>
+        </button>
+        <button id="touch-left" type="button" class="touch-btn touch-left" aria-label="Fly Left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12l8-7v14z" fill="currentColor"/></svg>
+        </button>
+        <button id="touch-right" type="button" class="touch-btn touch-right" aria-label="Fly Right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12l-8-7v14z" fill="currentColor"/></svg>
+        </button>
+        <button id="touch-down" type="button" class="touch-btn touch-down" aria-label="Fly Down">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17l7-8H5z" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <button id="touch-boost" type="button" class="touch-boost" aria-label="Magic Boost">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2l2.3 6.7L21 11l-6.7 2.3L12 20l-2.3-6.7L3 11l6.7-2.3z" fill="currentColor"/>
+        </svg>
+        <span>Boost</span>
+      </button>
+    </div>
+
+    <!-- Pause Modal -->
+    <section id="modal-pause" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-backdrop" data-close="pause"></div>
+      <div class="modal-panel modal-compact">
+        <h2 id="pause-title" class="modal-title">Flight Paused</h2>
+        <p class="modal-lead">Your carpet hovers calmly amidst the clouds.</p>
+        <div class="modal-actions-stack">
+          <button id="btn-resume" type="button" class="btn btn-primary">Resume Flight</button>
+          <button id="btn-pause-settings" type="button" class="btn btn-secondary">Settings</button>
+          <button id="btn-pause-instructions" type="button" class="btn btn-secondary">Instructions</button>
+          <button id="btn-return-menu" type="button" class="btn btn-ghost">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instructions Modal -->
+    <section id="modal-instructions" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
+      <div class="modal-backdrop" data-close="instructions"></div>
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="instructions-title" class="modal-title">Instructions</h2>
+          <button type="button" class="modal-close" data-close="instructions" aria-label="Close Instructions">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <p class="modal-lead">
+            Pilot your enchanted flying carpet through drifting clouds and sunlit floating islands.
+            This Phase 1 setup lets you test flight controls, themes, and carpet styles.
+          </p>
+
+          <div class="instructions-grid">
+            <div class="info-tile">
+              <h3>Desktop Controls</h3>
+              <ul class="key-list">
+                <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>&uarr;</kbd><kbd>&larr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> &mdash; Guide the carpet</li>
+                <li><kbd>Space</kbd> / <kbd>Shift</kbd> &mdash; Activate golden star boost</li>
+                <li><kbd>Mouse Drag</kbd> &mdash; Smoothly follow the pointer</li>
+                <li><kbd>P</kbd> / <kbd>Esc</kbd> &mdash; Pause or close panels</li>
+              </ul>
+            </div>
+
+            <div class="info-tile">
+              <h3>Mobile &amp; Touch</h3>
+              <ul class="key-list">
+                <li><strong>Touch Pad</strong> &mdash; Fly up, down, left, or right</li>
+                <li><strong>Boost Button</strong> &mdash; Surge forward with sparkles</li>
+                <li><strong>Direct Drag</strong> &mdash; Drag anywhere on the sky to steer</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tip-box">
+            <strong>Tip:</strong> Visit <em>Settings</em> to switch sky realms (Golden Dawn, Sky Kingdom, Mystic Twilight) and customize your carpet weave.
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-close="instructions">Got It</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings Modal -->
+    <section id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-backdrop" data-close="settings"></div>
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="settings-title" class="modal-title">Settings</h2>
+          <button type="button" class="modal-close" data-close="settings" aria-label="Close Settings">&times;</button>
+        </div>
+
+        <div class="modal-body settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-sky">Sky Theme</label>
+              <span class="setting-desc">Change lighting, clouds, and atmosphere</span>
+            </div>
+            <select id="setting-sky" class="setting-control">
+              <option value="dawn">Golden Dawn</option>
+              <option value="day">Sky Kingdom</option>
+              <option value="twilight">Mystic Twilight</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-carpet">Carpet Weave</label>
+              <span class="setting-desc">Choose your magical carpet palette</span>
+            </div>
+            <select id="setting-carpet" class="setting-control">
+              <option value="royal">Royal Crimson</option>
+              <option value="sapphire">Celestial Sapphire</option>
+              <option value="emerald">Jade Mirage</option>
+              <option value="amethyst">Amethyst Dusk</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-quality">Sparkle &amp; Cloud Quality</label>
+              <span class="setting-desc">Lower if running on older mobile devices</span>
+            </div>
+            <select id="setting-quality" class="setting-control">
+              <option value="high">High</option>
+              <option value="medium">Balanced</option>
+              <option value="low">Performance</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-sensitivity">Flight Sensitivity</label>
+              <span class="setting-desc">How swiftly the carpet responds (<span id="sensitivity-value">100%</span>)</span>
+            </div>
+            <input id="setting-sensitivity" class="setting-range" type="range" min="60" max="150" step="10" value="100">
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-sound">Sound Effects</label>
+              <span class="setting-desc">Chimes, wind shimmer, and boost sparkle</span>
+            </div>
+            <label class="toggle">
+              <input id="setting-sound" type="checkbox" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-ambience">Ambient Sky Chords</label>
+              <span class="setting-desc">Soft dreamy breeze tones during flight</span>
+            </div>
+            <label class="toggle">
+              <input id="setting-ambience" type="checkbox" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-touch">Touch Controls</label>
+              <span class="setting-desc">Show on-screen flight pad when playing</span>
+            </div>
+            <select id="setting-touch" class="setting-control">
+              <option value="auto">Auto (Touch Devices)</option>
+              <option value="on">Always On</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer modal-footer-split">
+          <button id="btn-reset-settings" type="button" class="btn btn-ghost">Reset Defaults</button>
+          <button type="button" class="btn btn-primary" data-close="settings">Done</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Non-blocking fallback notice if Canvas is unavailable -->
+    <noscript>
+      <div class="noscript-banner">
+        Please enable JavaScript to play <strong>g0437 Flying Carpet</strong>.
+      </div>
+    </noscript>
+  </div>
+
+  <!-- Classic scripts in dependency order (works cleanly via file:// and HTTP) -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/carpet.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
