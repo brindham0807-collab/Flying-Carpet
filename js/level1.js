@@ -22,6 +22,23 @@
     { gapX: 380, type: 'island', yRatio: 0.30, size: 1.0 }
   ];
 
+  // Level 2: Windy Valley moving obstacle blueprint.
+  // Each obstacle has a distinct movement speed and smooth, predictable motion axis.
+  var LEVEL2_PATTERN = [
+    { gapX: 0, type: 'cloud', yRatio: 0.34, size: 1.0, moveAxis: 'y', moveSpeed: 1.05, moveAmp: 34 },
+    { gapX: 340, type: 'platform', yRatio: 0.66, size: 1.0, moveAxis: 'x', moveSpeed: 0.92, moveRangeX: 62 },
+    { gapX: 360, type: 'rock', yRatio: 0.30, size: 1.02, moveAxis: 'y', moveSpeed: 1.48, moveAmp: 38 },
+    { gapX: 370, type: 'island', yRatio: 0.70, size: 0.96, moveAxis: 'y', moveSpeed: 0.72, moveAmp: 20 },
+    { gapX: 350, type: 'platform', yRatio: 0.36, size: 1.05, moveAxis: 'x', moveSpeed: 1.24, moveRangeX: 74 },
+    { gapX: 360, type: 'cloud', yRatio: 0.64, size: 1.04, moveAxis: 'y', moveSpeed: 1.38, moveAmp: 40 },
+    { gapX: 370, type: 'rock', yRatio: 0.44, size: 0.98, moveAxis: 'y', moveSpeed: 1.82, moveAmp: 44 },
+    { gapX: 360, type: 'platform', yRatio: 0.74, size: 0.98, moveAxis: 'x', moveSpeed: 1.42, moveRangeX: 68 },
+    { gapX: 360, type: 'island', yRatio: 0.28, size: 0.98, moveAxis: 'y', moveSpeed: 0.84, moveAmp: 24 },
+    { gapX: 340, type: 'cloud', yRatio: 0.48, size: 1.0, moveAxis: 'y', moveSpeed: 1.22, moveAmp: 36 },
+    { gapX: 370, type: 'rock', yRatio: 0.68, size: 1.06, moveAxis: 'y', moveSpeed: 1.64, moveAmp: 42 },
+    { gapX: 380, type: 'platform', yRatio: 0.28, size: 1.0, moveAxis: 'x', moveSpeed: 1.12, moveRangeX: 78 }
+  ];
+
   // Safe corridor placements for glowing collectible stars
   var STAR_BLUEPRINT_L1 = [
     { offsetX: 0.65, yRatio: 0.68 },
@@ -50,6 +67,7 @@
       starPoints: 100,
       scrollSpeed: 148,
       gapMultiplier: 1.0,
+      pattern: LEVEL1_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L1
     },
     2: {
@@ -58,8 +76,9 @@
       theme: 'valley',
       starCount: 7,
       starPoints: 120,
-      scrollSpeed: 184,
+      scrollSpeed: 186,
       gapMultiplier: 0.86,
+      pattern: LEVEL2_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L2
     }
   };
@@ -84,6 +103,7 @@
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.distance = 0;
+    this.time = 0;
     this.baseScrollSpeed = lc.scrollSpeed;
     this.reset(this.width, this.height, this.insets, this.levelNumber);
   }
@@ -101,18 +121,33 @@
   Level1SkyGarden.prototype._createObstacle = function (def, x) {
     var baseScale = this._getScale() * def.size;
     var play = this._getPlayableSpan();
-    var y = play.top + play.span * def.yRatio;
+    var baseY = play.top + play.span * def.yRatio;
     var id = this.nextId;
     this.nextId += 1;
+
+    var moveAxis = def.moveAxis || 'none';
+    var moveSpeed = typeof def.moveSpeed === 'number' ? def.moveSpeed : 0;
+    var moveAmp = (typeof def.moveAmp === 'number' ? def.moveAmp : 0) * baseScale;
+    var moveRangeX = (typeof def.moveRangeX === 'number' ? def.moveRangeX : 0) * baseScale;
+    var movePhase = (id * 1.61) % (Math.PI * 2);
 
     var obs = {
       id: id,
       type: def.type,
+      baseX: x,
+      baseY: baseY,
       x: x,
-      y: y,
+      y: baseY,
       yRatio: def.yRatio,
       size: def.size,
       scale: baseScale,
+      moveAxis: moveAxis,
+      moveSpeed: moveSpeed,
+      rawMoveAmp: def.moveAmp || 0,
+      rawMoveRangeX: def.moveRangeX || 0,
+      moveAmp: moveAmp,
+      moveRangeX: moveRangeX,
+      movePhase: movePhase,
       hit: false,
       passed: false,
       hitFlash: 0,
@@ -121,7 +156,24 @@
     };
 
     this._buildColliders(obs);
+    this._applyObstacleMotion(obs);
     return obs;
+  };
+
+  Level1SkyGarden.prototype._applyObstacleMotion = function (obs) {
+    var play = this._getPlayableSpan();
+    obs.x = obs.baseX;
+    obs.y = obs.baseY;
+
+    if (obs.moveAxis === 'y' && obs.moveSpeed > 0 && obs.moveAmp > 0) {
+      var targetY = obs.baseY + Math.sin(this.time * obs.moveSpeed + obs.movePhase) * obs.moveAmp;
+      var padY = obs.height * 0.42;
+      var minY = play.top - 6 + padY * 0.35;
+      var maxY = play.bottom + 6 - padY * 0.35;
+      obs.y = Math.max(minY, Math.min(maxY, targetY));
+    } else if (obs.moveAxis === 'x' && obs.moveSpeed > 0 && obs.moveRangeX > 0) {
+      obs.x = obs.baseX + Math.sin(this.time * obs.moveSpeed + obs.movePhase) * obs.moveRangeX;
+    }
   };
 
   Level1SkyGarden.prototype._buildColliders = function (obs) {
@@ -140,6 +192,15 @@
       obs.colliders = [
         { ox: 0, oy: -4 * s, r: 31 * s },
         { ox: 0, oy: 24 * s, r: 19 * s }
+      ];
+    } else if (obs.type === 'platform') {
+      obs.width = 152 * s;
+      obs.height = 42 * s;
+      obs.colliders = [
+        { ox: -52 * s, oy: 0, r: 18 * s },
+        { ox: -18 * s, oy: 0, r: 19 * s },
+        { ox: 18 * s, oy: 0, r: 19 * s },
+        { ox: 52 * s, oy: 0, r: 18 * s }
       ];
     } else {
       obs.width = 166 * s;
@@ -200,11 +261,13 @@
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.distance = 0;
+    this.time = 0;
 
+    var pattern = lc.pattern || LEVEL1_PATTERN;
     var spawnX = Math.max(this.width * 0.96, this.width + 80);
     var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     for (var i = 0; i < 6; i += 1) {
-      var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
+      var def = pattern[this.patternIndex % pattern.length];
       this.patternIndex += 1;
       if (i > 0) spawnX += def.gapX * spacingMul;
       this.obstacles.push(this._createObstacle(def, spawnX));
@@ -225,10 +288,13 @@
 
     for (i = 0; i < this.obstacles.length; i += 1) {
       var obs = this.obstacles[i];
-      obs.x *= sx;
-      obs.y = play.top + play.span * obs.yRatio;
+      obs.baseX *= sx;
+      obs.baseY = play.top + play.span * obs.yRatio;
       obs.scale = s * obs.size;
+      obs.moveAmp = (obs.rawMoveAmp || 0) * obs.scale;
+      obs.moveRangeX = (obs.rawMoveRangeX || 0) * obs.scale;
       this._buildColliders(obs);
+      this._applyObstacleMotion(obs);
     }
 
     for (i = 0; i < this.stars.length; i += 1) {
@@ -273,17 +339,20 @@
 
   Level1SkyGarden.prototype.update = function (dt, speedFactor, carpetX) {
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
+    var pattern = lc.pattern || LEVEL1_PATTERN;
     var speed = this.baseScrollSpeed * (speedFactor || 1);
+    this.time += dt;
     this.distance += speed * dt;
     var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     var rightmostX = this.width;
     var play = this._getPlayableSpan();
     var i, obs, st;
 
-    // 1. Update stationary obstacles (only scrolling horizontally with the flight)
+    // 1. Update obstacles (Level 1 stays stationary vertically; Level 2 glides smoothly along predictable paths!)
     for (i = 0; i < this.obstacles.length; i += 1) {
       obs = this.obstacles[i];
-      obs.x -= speed * dt;
+      obs.baseX -= speed * dt;
+      this._applyObstacleMotion(obs);
       if (obs.hitFlash > 0) {
         obs.hitFlash = Math.max(0, obs.hitFlash - dt * 2.4);
       }
@@ -291,20 +360,21 @@
         obs.passed = true;
         this.avoidedCount += 1;
       }
-      if (obs.x > rightmostX) {
-        rightmostX = obs.x;
+      if (obs.baseX > rightmostX) {
+        rightmostX = obs.baseX;
       }
     }
 
     // Recycle obstacles only while portal is NOT active so the Finish Portal stays grand and fair
     for (i = this.obstacles.length - 1; i >= 0; i -= 1) {
       obs = this.obstacles[i];
-      if (obs.x < -obs.width * 1.2) {
+      var offLeftEdge = obs.baseX + (obs.moveRangeX || 0) < -obs.width * 1.25;
+      if (offLeftEdge) {
         this.obstacles.splice(i, 1);
         if (!this.portalOpened) {
-          var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
+          var def = pattern[this.patternIndex % pattern.length];
           this.patternIndex += 1;
-          var nextX = Math.max(this.width + 120, rightmostX + Math.max(310, def.gapX) * spacingMul);
+          var nextX = Math.max(this.width + 130, rightmostX + Math.max(310, def.gapX) * spacingMul);
           this.obstacles.push(this._createObstacle(def, nextX));
           rightmostX = nextX;
         }
@@ -478,16 +548,43 @@
 
   Level1SkyGarden.prototype.draw = function (ctx, time) {
     var i;
-    // Draw stationary obstacles
+    // Draw subtle glide track guides behind horizontally moving platforms for predictable reading
+    for (i = 0; i < this.obstacles.length; i += 1) {
+      var pObs = this.obstacles[i];
+      if (pObs.type === 'platform' && pObs.moveRangeX > 0) {
+        var trLeft = pObs.baseX - pObs.moveRangeX;
+        var trRight = pObs.baseX + pObs.moveRangeX;
+        if (trRight < -100 || trLeft > this.width + 100) continue;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(170, 244, 255, 0.36)';
+        ctx.lineWidth = Math.max(1.5, 2.2 * pObs.scale);
+        ctx.setLineDash([8 * pObs.scale, 8 * pObs.scale]);
+        ctx.beginPath();
+        ctx.moveTo(trLeft, pObs.baseY);
+        ctx.lineTo(trRight, pObs.baseY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(255, 226, 138, 0.65)';
+        ctx.beginPath();
+        ctx.arc(trLeft, pObs.baseY, 3.8 * pObs.scale, 0, Math.PI * 2);
+        ctx.arc(trRight, pObs.baseY, 3.8 * pObs.scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Draw obstacles (stationary in Level 1, smoothly moving in Level 2)
     for (i = 0; i < this.obstacles.length; i += 1) {
       var obs = this.obstacles[i];
-      if (obs.x < -obs.width || obs.x > this.width + obs.width) continue;
+      if (obs.x < -obs.width - 20 || obs.x > this.width + obs.width + 20) continue;
       ctx.save();
       ctx.translate(obs.x, obs.y);
       if (obs.type === 'cloud') {
         this._drawStormCloud(ctx, obs, time);
       } else if (obs.type === 'rock') {
         this._drawSkyRock(ctx, obs, time);
+      } else if (obs.type === 'platform') {
+        this._drawMovingPlatform(ctx, obs, time);
       } else if (this.levelNumber === 2) {
         this._drawValleyMountainObstacle(ctx, obs, time);
       } else {
@@ -1006,6 +1103,81 @@
     ctx.beginPath();
     ctx.ellipse(-6 * s, -4 * s, 48 * s, 5.5 * s, 0, 0, Math.PI * 2);
     ctx.fill();
+  };
+
+  Level1SkyGarden.prototype._drawMovingPlatform = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+    var halfW = 72 * s;
+    var halfH = 17 * s;
+
+    // Soft cyan levitation glow beneath the moving stone platform
+    var glow = ctx.createRadialGradient(0, halfH * 0.7, 6 * s, 0, halfH * 0.7, 78 * s);
+    glow.addColorStop(0, flash > 0 ? 'rgba(255, 110, 95, 0.55)' : 'rgba(110, 236, 255, 0.42)');
+    glow.addColorStop(1, 'rgba(110, 236, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(0, halfH * 0.7, 82 * s, 32 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing propulsion crystals underneath
+    var crystalPulse = 0.78 + 0.22 * Math.sin(time * 5.2 + obs.seed);
+    var cOffsets = [-42, 0, 42];
+    for (var c = 0; c < cOffsets.length; c += 1) {
+      var cx = cOffsets[c] * s;
+      ctx.fillStyle = flash > 0 ? '#ffc4b8' : '#96f6ff';
+      ctx.globalAlpha = crystalPulse;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7 * s, halfH - 2 * s);
+      ctx.lineTo(cx, halfH + 14 * s * crystalPulse);
+      ctx.lineTo(cx + 7 * s, halfH - 2 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // Carved floating stone platform deck
+    var deckGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+    deckGrad.addColorStop(0, flash > 0 ? '#ffbbb0' : '#a8b5cc');
+    deckGrad.addColorStop(0.5, flash > 0 ? '#cf5c5f' : '#65728f');
+    deckGrad.addColorStop(1, flash > 0 ? '#7a2b38' : '#38415c');
+    ctx.fillStyle = deckGrad;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(-halfW, -halfH, halfW * 2, halfH * 2, 10 * s);
+    } else {
+      ctx.rect(-halfW, -halfH, halfW * 2, halfH * 2);
+    }
+    ctx.fill();
+
+    // Ornate golden brass border trim
+    ctx.strokeStyle = flash > 0 ? '#ffe5de' : '#ffd878';
+    ctx.lineWidth = Math.max(1.8, 2.8 * s);
+    ctx.stroke();
+
+    // Carved stone panel seams + directional glowing chevron accents
+    ctx.fillStyle = flash > 0 ? '#ffe8e0' : '#ffd97a';
+    ctx.beginPath();
+    ctx.moveTo(-halfW + 18 * s, 0);
+    ctx.lineTo(-halfW + 28 * s, -6 * s);
+    ctx.lineTo(-halfW + 28 * s, 6 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(halfW - 18 * s, 0);
+    ctx.lineTo(halfW - 28 * s, -6 * s);
+    ctx.lineTo(halfW - 28 * s, 6 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Center glowing rune diamond
+    ctx.fillStyle = flash > 0 ? '#fff0ec' : '#9cf8ff';
+    this._drawFourPointStar(ctx, 0, 0, 8.5 * s, time * 1.6);
+
+    // Top sunlit grassy/snow rim
+    ctx.fillStyle = flash > 0 ? '#ffd6cf' : '#e6f5ff';
+    ctx.fillRect(-halfW + 12 * s, -halfH + 2 * s, (halfW - 12 * s) * 2, 4.5 * s);
   };
 
   global.G0437 = global.G0437 || {};
