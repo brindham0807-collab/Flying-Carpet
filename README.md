@@ -2,7 +2,11 @@
 
 A 2D fantasy game built with **HTML5**, **CSS3**, and **JavaScript (Canvas 2D)**.
 
-## Features (Phases 1–22)
+## Features (Phases 1–23)
+- **Level 5: Final Magical Switch Challenge (Phase 23)**:
+  - **3 Glowing Golden Magical Switches** (`1`, `2`, `3`) placed fairly across Sky Temple — fly near each one to ignite radiant golden halos, orbiting sparkles, burst VFX, and animated tether beams toward the **Golden Gate**.
+  - Opening all 3 switches slides open the ornate **Golden Gate** and starts a fair **15.0s countdown timer** (pause-safe, visible both above the gate and in the live HUD pill).
+  - Clearing the gate awards **`+250 pts`** and unlocks the **Temple Portal** (once all 12 stars & 6 crystals are also collected); letting the timer expire **fairly resets** the gate and switches ahead with **zero lives lost**.
 - **Level 5: Ultimate Obstacle Course (Phase 22)**:
   - **4 Escalating Stages** inside Level 5 Sky Temple (**Sunlit Approach**, **Wind & Blades**, **Storm Gauntlet**, **Celestial Trial**) with smooth speed/rotation scaling and a live HUD **Stage** indicator (`1 / 4` → `4 / 4`) plus stage transition banners.
   - Combines **moving golden tempest clouds**, **wind zones** (Updraft/Downdraft/Tailwind/Headwind), **rotating celestial gates** with angular glow trails, **gold-marble crystal barriers & narrow flying paths** (guaranteed `>= 148px` playable gap), and **cycling golden-cyan lightning strikes** with anti-overlap protection against narrow gaps.

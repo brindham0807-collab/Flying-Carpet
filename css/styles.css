@@ -1715,3 +1715,22 @@ kbd {
 .hud-stage-pill .hud-value {
   color: #fff7d4;
 }
+
+.hud-puzzle-pill.gate-timer-active {
+  border-color: rgba(255, 224, 96, 0.85);
+  background: rgba(66, 46, 14, 0.86);
+  animation: scorePulse 0.9s ease-in-out infinite alternate;
+}
+
+.hud-puzzle-pill.gate-timer-active .hud-value {
+  color: #fff5be;
+}
+
+.hud-puzzle-pill.gate-timer-urgent {
+  border-color: rgba(255, 118, 102, 0.95);
+  background: rgba(98, 24, 34, 0.9);
+}
+
+.hud-puzzle-pill.gate-timer-urgent .hud-value {
+  color: #ffd8cf;
+}

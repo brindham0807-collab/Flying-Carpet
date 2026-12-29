@@ -129,6 +129,24 @@
     { yRatio: 0.44 }
   ];
 
+  // Level 5: Sky Temple — Final Magical Switch Challenge (3 switches + 1 Golden Gate + fair 15s timer)
+  var GOLDEN_GATE_TIMER_SEC = 15.0;
+  var GOLDEN_GATE_CLEAR_POINTS = 250;
+  var PUZZLE_BLUEPRINT_L5 = [
+    {
+      gateId: 1,
+      roman: '★',
+      isGolden: true,
+      timerDuration: GOLDEN_GATE_TIMER_SEC,
+      gateOffsetX: 2050,
+      switches: [
+        { offsetX: 540, yRatio: 0.34 },
+        { offsetX: 1020, yRatio: 0.66 },
+        { offsetX: 1500, yRatio: 0.44 }
+      ]
+    }
+  ];
+
   // Magical Switches & Locked Gate puzzles for Level 4: Storm Kingdom ONLY.
   // Each locked gate requires activating its 2 linked proximity switches.
   var PUZZLE_BLUEPRINT_L4 = [
@@ -382,7 +400,7 @@
       coinCount: 10,
       crystalCount: CRYSTAL_BLUEPRINT_L3.length,
       requiresAllCrystals: true,
-      requiresAllGates: false,
+      requiresAllGates: true,
       scrollSpeed: 196,
       gapMultiplier: 1.02,
       pattern: LEVEL5_PATTERN,
@@ -618,21 +636,35 @@
     this.energyBonusAwarded = false;
     this.openedGatesCount = 0;
     this.totalLockedGates = 0;
-    if (this.levelNumber !== 4) return;
+    this.activatedSwitchesCount = 0;
+    this.totalSwitches = 0;
+    this.goldenGateClearPoints = GOLDEN_GATE_CLEAR_POINTS;
+    this.gateTimerExpired = false;
+    this.goldenGateClearedNow = false;
+    if (this.levelNumber !== 4 && this.levelNumber !== 5) return;
 
     var play = this._getPlayableSpan();
     var s = this._getScale();
-    var baseX = Math.max(this.width * 0.45, 320);
+    var blueprint = this.levelNumber === 5 ? PUZZLE_BLUEPRINT_L5 : PUZZLE_BLUEPRINT_L4;
+    var baseX = this.levelNumber === 5
+      ? Math.max(this.width * 0.56, 420)
+      : Math.max(this.width * 0.45, 320);
 
-    for (var i = 0; i < PUZZLE_BLUEPRINT_L4.length; i += 1) {
-      var pz = PUZZLE_BLUEPRINT_L4[i];
+    for (var i = 0; i < blueprint.length; i += 1) {
+      var pz = blueprint[i];
       var required = pz.switches.length;
       this.lockedGates.push({
         id: pz.gateId,
         type: 'lockedGate',
         roman: pz.roman,
+        isGolden: !!pz.isGolden,
+        timerDuration: pz.timerDuration || 0,
+        timerRemaining: 0,
+        timerActive: false,
+        passed: false,
+        relockCount: 0,
         x: baseX + pz.gateOffsetX,
-        width: 44 * s,
+        width: (pz.isGolden ? 50 : 44) * s,
         scale: s,
         required: required,
         activatedCount: 0,
@@ -648,10 +680,12 @@
           id: pz.gateId + '-' + (j + 1),
           gateId: pz.gateId,
           roman: pz.roman,
+          isGolden: !!pz.isGolden,
+          orderIndex: j + 1,
           x: baseX + sw.offsetX,
           y: play.top + play.span * sw.yRatio,
           yRatio: sw.yRatio,
-          r: 24 * s,
+          r: (pz.isGolden ? 26 : 24) * s,
           scale: s,
           activated: false,
           glowPulse: 0,
@@ -660,6 +694,7 @@
       }
     }
     this.totalLockedGates = this.lockedGates.length;
+    this.totalSwitches = this.switches.length;
   };
 
   Level1SkyGarden.prototype._buildLightningZones = function () {
@@ -1250,7 +1285,9 @@
       }
     }
 
-    // 2c. Update Level 4 Magical Switches & Locked Gates
+    // 2c. Update Level 4 & 5 Magical Switches, Locked/Golden Gates & Countdown Timer
+    this.gateTimerExpired = false;
+    this.goldenGateClearedNow = false;
     var rightmostSwX = this.width + 60;
     for (i = 0; i < this.switches.length; i += 1) {
       if (!this.switches[i].activated && this.switches[i].x > rightmostSwX) {
@@ -1264,7 +1301,7 @@
         sw.glowPulse = Math.min(1, sw.glowPulse + dt * 3.0);
       } else if (sw.x < -70) {
         // Never soft-lock: unactivated switches loop cleanly back ahead of their locked gate!
-        sw.x = Math.max(this.width + 130, rightmostSwX + 260);
+        sw.x = Math.max(this.width + 130, rightmostSwX + (sw.isGolden ? 300 : 260));
         sw.y = play.top + play.span * sw.yRatio;
         rightmostSwX = sw.x;
       }
@@ -1276,6 +1313,60 @@
       if (lg.open) {
         lg.openProgress = Math.min(1, lg.openProgress + dt * 2.1);
         lg.x -= speed * dt;
+        // Level 5 Golden Gate fair countdown timer (pause-safe, never kills player on timeout)
+        if (lg.isGolden && lg.timerActive && !lg.passed) {
+          lg.timerRemaining = Math.max(0, lg.timerRemaining - dt);
+          if (lg.timerRemaining <= 0) {
+            // Timeout resets gate & switches fairly ahead so player can retry without losing a life!
+            lg.open = false;
+            lg.timerActive = false;
+            lg.timerRemaining = 0;
+            lg.openProgress = 0;
+            lg.activatedCount = 0;
+            lg.hit = false;
+            lg.relockCount = (lg.relockCount || 0) + 1;
+            lg.x = Math.max(this.width * 0.80, this.width + 1350);
+            var resetIdx = 0;
+            for (var rIdx = 0; rIdx < this.switches.length; rIdx += 1) {
+              var rSw = this.switches[rIdx];
+              if (rSw.gateId !== lg.id) continue;
+              rSw.activated = false;
+              rSw.glowPulse = 0;
+              rSw.x = this.width + 260 + resetIdx * 420;
+              rSw.y = play.top + play.span * rSw.yRatio;
+              resetIdx += 1;
+            }
+            this.activatedSwitchesCount = 0;
+            this.gateTimerExpired = true;
+            this.floatingTexts.push({
+              x: this.width * 0.5,
+              y: this.height * 0.36,
+              text: 'GATE CLOSED! RETRY SWITCHES',
+              life: 1.6,
+              color: '#ffd08a'
+            });
+          } else if (typeof carpetX === 'number' && lg.x <= carpetX + 10 && lg.openProgress >= 0.35) {
+            lg.passed = true;
+            lg.timerActive = false;
+            this.openedGatesCount += 1;
+            this.goldenGateClearedNow = true;
+            this._spawnCrystalBurst(Math.max(90, lg.x), this.height * 0.5, lg.scale * 1.55, {
+              light: '#fffbe0',
+              core: '#ffd84d',
+              dark: '#a86b10'
+            });
+            this.floatingTexts.push({
+              x: Math.max(120, Math.min(this.width - 120, lg.x)),
+              y: this.height * 0.42,
+              text: 'GATE CLEARED! +' + this.goldenGateClearPoints,
+              life: 1.5,
+              color: '#fff19a'
+            });
+            if (this.canUnlockPortal() && !this.portalOpened) {
+              this.spawnPortal();
+            }
+          }
+        }
       } else {
         lg.x -= speed * dt;
         // Wait patiently on the right side if its required switches aren't lit yet (zero unfair dead-end!)
@@ -1457,25 +1548,37 @@
       var dx = sw.x - cx;
       var dy = bobY - cy;
       // Generous magical proximity aura so flying near activates cleanly!
-      var triggerR = sw.r + cr + 34 * sw.scale;
+      var extraR = sw.isGolden ? 38 : 34;
+      var triggerR = sw.r + cr + extraR * sw.scale;
       if (dx * dx + dy * dy <= triggerR * triggerR) {
         sw.activated = true;
         sw.glowPulse = 0.25;
-        this._spawnCrystalBurst(sw.x, bobY, sw.scale * 1.1, {
+        this._spawnCrystalBurst(sw.x, bobY, sw.scale * (sw.isGolden ? 1.25 : 1.1), sw.isGolden ? {
+          light: '#fffbe0',
+          core: '#ffd85c',
+          dark: '#a86b14'
+        } : {
           light: '#e8fffb',
           core: '#62ffe0',
           dark: '#147a70'
         });
+
+        var totalActive = 0;
+        for (var aIdx = 0; aIdx < this.switches.length; aIdx += 1) {
+          if (this.switches[aIdx].activated) totalActive += 1;
+        }
+        this.activatedSwitchesCount = totalActive;
+
         this.floatingTexts.push({
           x: sw.x,
           y: bobY - 18,
-          text: 'RUNE ' + sw.roman + ' LIT!',
-          life: 1.15,
-          color: '#9effe8'
+          text: sw.isGolden ? ('SWITCH ' + totalActive + '/' + this.totalSwitches + ' LIT!') : ('RUNE ' + sw.roman + ' LIT!'),
+          life: 1.2,
+          color: sw.isGolden ? '#ffe885' : '#9effe8'
         });
         activated.push(sw);
 
-        // Update linked Locked Gate progress
+        // Update linked Locked / Golden Gate progress
         for (var g = 0; g < this.lockedGates.length; g += 1) {
           var lg = this.lockedGates[g];
           if (lg.id !== sw.gateId) continue;
@@ -1488,19 +1591,37 @@
           lg.activatedCount = count;
           if (!lg.open && count >= lg.required) {
             lg.open = true;
-            this.openedGatesCount += 1;
-            this._spawnCrystalBurst(Math.min(this.width - 60, lg.x), this.height * 0.5, lg.scale * 1.45, {
-              light: '#fff9d6',
-              core: '#ffd966',
-              dark: '#9e6814'
-            });
-            this.floatingTexts.push({
-              x: Math.min(this.width - 90, Math.max(120, lg.x)),
-              y: this.height * 0.42,
-              text: 'GATE ' + lg.roman + ' OPEN!',
-              life: 1.4,
-              color: '#ffe885'
-            });
+            if (lg.isGolden) {
+              // Start fair countdown timer; counts as cleared when player passes through the gate!
+              lg.timerActive = true;
+              lg.timerRemaining = lg.timerDuration || GOLDEN_GATE_TIMER_SEC;
+              this._spawnCrystalBurst(Math.min(this.width - 60, lg.x), this.height * 0.5, lg.scale * 1.6, {
+                light: '#fffbe0',
+                core: '#ffd84d',
+                dark: '#a86b14'
+              });
+              this.floatingTexts.push({
+                x: Math.min(this.width - 110, Math.max(140, lg.x)),
+                y: this.height * 0.40,
+                text: 'GOLDEN GATE OPEN! ' + Math.round(lg.timerRemaining) + 's',
+                life: 1.6,
+                color: '#fff19a'
+              });
+            } else {
+              this.openedGatesCount += 1;
+              this._spawnCrystalBurst(Math.min(this.width - 60, lg.x), this.height * 0.5, lg.scale * 1.45, {
+                light: '#fff9d6',
+                core: '#ffd966',
+                dark: '#9e6814'
+              });
+              this.floatingTexts.push({
+                x: Math.min(this.width - 90, Math.max(120, lg.x)),
+                y: this.height * 0.42,
+                text: 'GATE ' + lg.roman + ' OPEN!',
+                life: 1.4,
+                color: '#ffe885'
+              });
+            }
             openedGates.push(lg);
           }
         }
@@ -3163,18 +3284,29 @@
     var s = sw.scale;
     var bobY = sw.y + Math.sin(time * 3.0 + sw.phase) * 5 * s;
     var active = sw.activated;
+    var isGold = !!sw.isGolden;
     var pulse = 0.88 + 0.12 * Math.sin(time * (active ? 6.5 : 3.2) + sw.phase);
 
     ctx.save();
     ctx.translate(sw.x, bobY);
 
     // Outer proximity activation ring (clearly signals "fly near me!")
-    var haloR = (active ? 60 : 52) * s * pulse;
+    var haloR = (active ? 68 : 56) * s * pulse;
     var halo = ctx.createRadialGradient(0, 0, 6 * s, 0, 0, haloR);
     if (active) {
-      halo.addColorStop(0, 'rgba(116, 255, 224, 0.85)');
-      halo.addColorStop(0.5, 'rgba(255, 224, 110, 0.36)');
-      halo.addColorStop(1, 'rgba(116, 255, 224, 0)');
+      if (isGold) {
+        halo.addColorStop(0, 'rgba(255, 240, 142, 0.92)');
+        halo.addColorStop(0.5, 'rgba(255, 198, 66, 0.42)');
+        halo.addColorStop(1, 'rgba(255, 198, 66, 0)');
+      } else {
+        halo.addColorStop(0, 'rgba(116, 255, 224, 0.85)');
+        halo.addColorStop(0.5, 'rgba(255, 224, 110, 0.36)');
+        halo.addColorStop(1, 'rgba(116, 255, 224, 0)');
+      }
+    } else if (isGold) {
+      halo.addColorStop(0, 'rgba(255, 228, 132, 0.55)');
+      halo.addColorStop(0.6, 'rgba(130, 226, 255, 0.24)');
+      halo.addColorStop(1, 'rgba(255, 228, 132, 0)');
     } else {
       halo.addColorStop(0, 'rgba(130, 192, 255, 0.45)');
       halo.addColorStop(0.6, 'rgba(98, 150, 255, 0.18)');
@@ -3186,51 +3318,51 @@
     ctx.fill();
 
     // Dashed aura ring hinting proximity activation
-    ctx.strokeStyle = active ? '#7cffe2' : 'rgba(150, 224, 255, 0.65)';
-    ctx.lineWidth = Math.max(1.4, 2.0 * s);
+    ctx.strokeStyle = active ? (isGold ? '#ffe878' : '#7cffe2') : (isGold ? 'rgba(255, 230, 138, 0.78)' : 'rgba(150, 224, 255, 0.65)');
+    ctx.lineWidth = Math.max(1.4, 2.1 * s);
     ctx.setLineDash([6 * s, 6 * s]);
     ctx.lineDashOffset = active ? -time * 38 : -time * 14;
     ctx.beginPath();
-    ctx.arc(0, 0, 34 * s * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, (isGold ? 38 : 34) * s * pulse, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Ornate octagonal rune switch housing
-    ctx.fillStyle = active ? '#1e5e5e' : '#252c4e';
-    ctx.strokeStyle = active ? '#ffe885' : '#96c8ff';
+    ctx.fillStyle = active ? (isGold ? '#7d5612' : '#1e5e5e') : (isGold ? '#40345e' : '#252c4e');
+    ctx.strokeStyle = active ? (isGold ? '#fff5be' : '#ffe885') : (isGold ? '#ffd870' : '#96c8ff');
     ctx.lineWidth = Math.max(2, 2.8 * s);
     ctx.beginPath();
-    ctx.moveTo(0, -22 * s);
-    ctx.lineTo(22 * s, 0);
-    ctx.lineTo(0, 22 * s);
-    ctx.lineTo(-22 * s, 0);
+    ctx.moveTo(0, -24 * s);
+    ctx.lineTo(24 * s, 0);
+    ctx.lineTo(0, 24 * s);
+    ctx.lineTo(-24 * s, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     // Glowing inner crystal gem
-    ctx.fillStyle = active ? '#7affdf' : '#6c8ac4';
+    ctx.fillStyle = active ? (isGold ? '#ffe56e' : '#7affdf') : (isGold ? '#8fa8d4' : '#6c8ac4');
     ctx.beginPath();
-    ctx.moveTo(0, -12 * s);
-    ctx.lineTo(12 * s, 0);
-    ctx.lineTo(0, 12 * s);
-    ctx.lineTo(-12 * s, 0);
+    ctx.moveTo(0, -13 * s);
+    ctx.lineTo(13 * s, 0);
+    ctx.lineTo(0, 13 * s);
+    ctx.lineTo(-13 * s, 0);
     ctx.closePath();
     ctx.fill();
 
-    // Gate link numeral inside rune switch (I or II)
-    ctx.fillStyle = active ? '#0c2e2b' : '#eef6ff';
+    // Gate link label inside switch (1/2/3 on golden switches, I/II on storm switches)
+    ctx.fillStyle = active ? (isGold ? '#3b2404' : '#0c2e2b') : '#eef6ff';
     ctx.font = 'bold ' + Math.round(12 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(sw.roman, 0, 1);
+    ctx.fillText(isGold ? String(sw.orderIndex || '★') : sw.roman, 0, 1);
 
     // Extra orbiting sparkles when activated
     if (active) {
-      for (var k = 0; k < 3; k += 1) {
-        var a = time * 3.8 + (k * Math.PI * 2) / 3;
-        ctx.fillStyle = k % 2 === 0 ? '#fff5be' : '#7affdf';
-        this._drawFourPointStar(ctx, Math.cos(a) * 32 * s, Math.sin(a) * 32 * s, 6 * s, time * 2);
+      for (var k = 0; k < (isGold ? 4 : 3); k += 1) {
+        var a = time * 3.8 + (k * Math.PI * 2) / (isGold ? 4 : 3);
+        ctx.fillStyle = k % 2 === 0 ? '#fff7cc' : (isGold ? '#ffd85c' : '#7affdf');
+        this._drawFourPointStar(ctx, Math.cos(a) * (isGold ? 36 : 32) * s, Math.sin(a) * (isGold ? 36 : 32) * s, 6.5 * s, time * 2);
       }
     }
 
@@ -3247,35 +3379,42 @@
     var lowerY = halfH + slideOffset;
     var lowerH = Math.max(0, h - lowerY);
     var flash = lg.hitFlash;
+    var isGold = !!lg.isGolden;
 
     ctx.save();
     ctx.translate(lg.x, 0);
 
-    // Soft glowing seam aura along locked door
-    if (!lg.open) {
-      var seam = ctx.createLinearGradient(-hw * 2.2, 0, hw * 2.2, 0);
-      seam.addColorStop(0, 'rgba(255, 196, 82, 0)');
-      seam.addColorStop(0.5, 'rgba(255, 196, 82, 0.24)');
-      seam.addColorStop(1, 'rgba(255, 196, 82, 0)');
+    // Soft glowing seam aura along locked door (or radiant open corridor in Level 5!)
+    if (!lg.open || (isGold && lg.timerActive)) {
+      var seam = ctx.createLinearGradient(-hw * 2.4, 0, hw * 2.4, 0);
+      seam.addColorStop(0, 'rgba(255, 224, 110, 0)');
+      seam.addColorStop(0.5, isGold && lg.open ? 'rgba(130, 252, 232, 0.32)' : 'rgba(255, 212, 92, 0.34)');
+      seam.addColorStop(1, 'rgba(255, 224, 110, 0)');
       ctx.fillStyle = seam;
-      ctx.fillRect(-hw * 2.2, 0, hw * 4.4, h);
+      ctx.fillRect(-hw * 2.4, 0, hw * 4.8, h);
     }
 
     var drawDoor = function (y, dh) {
       if (dh <= 2) return;
       var dg = ctx.createLinearGradient(-hw, 0, hw, 0);
-      dg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#3a345c');
-      dg.addColorStop(0.5, flash > 0 ? '#c44b5c' : '#211c3d');
-      dg.addColorStop(1, flash > 0 ? '#6e2230' : '#120e26');
+      if (isGold) {
+        dg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#ffe89c');
+        dg.addColorStop(0.5, flash > 0 ? '#c44b5c' : '#d6992c');
+        dg.addColorStop(1, flash > 0 ? '#6e2230' : '#7a4e12');
+      } else {
+        dg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#3a345c');
+        dg.addColorStop(0.5, flash > 0 ? '#c44b5c' : '#211c3d');
+        dg.addColorStop(1, flash > 0 ? '#6e2230' : '#120e26');
+      }
       ctx.fillStyle = dg;
       ctx.fillRect(-hw, y, hw * 2, dh);
 
-      ctx.strokeStyle = lg.open ? '#7affdf' : (flash > 0 ? '#ffe0e4' : '#ffd870');
-      ctx.lineWidth = Math.max(2, 3 * s);
+      ctx.strokeStyle = lg.open ? (isGold ? '#fff8cc' : '#7affdf') : (flash > 0 ? '#ffe0e4' : '#ffd870');
+      ctx.lineWidth = Math.max(2, 3.2 * s);
       ctx.strokeRect(-hw, y, hw * 2, dh);
 
-      // Decorative vertical iron-gold gate bars
-      ctx.strokeStyle = lg.open ? 'rgba(122, 255, 223, 0.55)' : 'rgba(255, 216, 112, 0.45)';
+      // Decorative vertical ornate bars
+      ctx.strokeStyle = isGold ? 'rgba(255, 248, 200, 0.72)' : (lg.open ? 'rgba(122, 255, 223, 0.55)' : 'rgba(255, 216, 112, 0.45)');
       ctx.lineWidth = 2 * s;
       ctx.beginPath();
       ctx.moveTo(-hw * 0.4, y + 6);
@@ -3288,23 +3427,49 @@
     drawDoor(0, upperH);
     drawDoor(lowerY, lowerH);
 
-    // Central lock medallion showing Gate numeral & switch progress (e.g. "I 1/2")
+    // Central lock medallion showing Gate label & switch progress
     if (lg.openProgress < 0.35) {
       ctx.globalAlpha = 1 - lg.openProgress / 0.35;
-      ctx.fillStyle = lg.open ? '#18544e' : '#1f1a3d';
+      ctx.fillStyle = lg.open ? '#18544e' : (isGold ? '#402c10' : '#1f1a3d');
       ctx.strokeStyle = lg.open ? '#7affdf' : '#ffd966';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.arc(0, halfH, 28 * s, 0, Math.PI * 2);
+      ctx.arc(0, halfH, (isGold ? 32 : 28) * s, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = lg.open ? '#9effe8' : '#ffe590';
-      ctx.font = 'bold ' + Math.round(11 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = lg.open ? '#9effe8' : '#ffe896';
+      ctx.font = 'bold ' + Math.round(10.5 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('GATE ' + lg.roman, 0, halfH - 5 * s);
-      ctx.font = 'bold ' + Math.round(12 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(lg.open ? 'OPEN' : lg.activatedCount + '/' + lg.required, 0, halfH + 10 * s);
+      ctx.fillText(isGold ? 'GOLD GATE' : 'GATE ' + lg.roman, 0, halfH - 5 * s);
+      ctx.font = 'bold ' + Math.round(12.5 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(lg.open ? 'OPEN' : lg.activatedCount + '/' + lg.required, 0, halfH + 11 * s);
+    }
+
+    // Live floating countdown badge above the open Golden Gate!
+    if (isGold && lg.open && lg.timerActive && !lg.passed) {
+      var secs = Math.max(0, lg.timerRemaining);
+      var urgent = secs <= 4.0;
+      var badgeY = Math.max(104, 118 * s);
+      ctx.globalAlpha = urgent ? (0.7 + 0.3 * Math.sin(time * 16)) : 1;
+      ctx.fillStyle = urgent ? 'rgba(92, 24, 34, 0.92)' : 'rgba(42, 30, 12, 0.92)';
+      ctx.strokeStyle = urgent ? '#ff9885' : '#ffe066';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-48, badgeY - 18, 96, 36, 12);
+      } else {
+        ctx.rect(-48, badgeY - 18, 96, 36);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = urgent ? '#ffd6cc' : '#fff5c2';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('PASS THROUGH', 0, badgeY - 4);
+      ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(secs.toFixed(1) + 's', 0, badgeY + 11);
     }
 
     ctx.restore();

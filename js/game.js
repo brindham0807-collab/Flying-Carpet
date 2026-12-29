@@ -116,6 +116,7 @@
     this.elCrystalsPill = document.getElementById('hud-crystals-pill');
     this.elCrystals = document.getElementById('hud-crystals');
     this.elPuzzlePill = document.getElementById('hud-puzzle-pill');
+    this.elPuzzleLabel = this.elPuzzlePill ? this.elPuzzlePill.querySelector('.hud-label') : null;
     this.elGates = document.getElementById('hud-gates');
     this.elEnergyPill = document.getElementById('hud-energy');
     this.elEnergyFill = document.getElementById('hud-energy-fill');
@@ -946,9 +947,33 @@
     if (!this.elPuzzlePill || !this.elGates) return;
     if (this.level.totalLockedGates <= 0) {
       this.elPuzzlePill.classList.add('hidden');
+      this.elPuzzlePill.classList.remove('gate-timer-active', 'gate-timer-urgent');
       return;
     }
     this.elPuzzlePill.classList.remove('hidden');
+    if (this.currentLevel === 5 && this.level.lockedGates.length > 0) {
+      var gg = this.level.lockedGates[0];
+      if (gg.passed || this.level.openedGatesCount >= this.level.totalLockedGates) {
+        if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Gate';
+        this.elGates.textContent = 'Cleared!';
+        this.elPuzzlePill.classList.add('gates-done');
+        this.elPuzzlePill.classList.remove('gate-timer-active', 'gate-timer-urgent');
+      } else if (gg.open && gg.timerActive) {
+        var secsLeft = Math.max(0, gg.timerRemaining);
+        if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Gate';
+        this.elGates.textContent = secsLeft.toFixed(1) + 's';
+        this.elPuzzlePill.classList.remove('gates-done');
+        this.elPuzzlePill.classList.add('gate-timer-active');
+        this.elPuzzlePill.classList.toggle('gate-timer-urgent', secsLeft <= 4.0);
+      } else {
+        if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Switches';
+        this.elGates.textContent = gg.activatedCount + ' / ' + gg.required;
+        this.elPuzzlePill.classList.remove('gates-done', 'gate-timer-active', 'gate-timer-urgent');
+      }
+      return;
+    }
+    if (this.elPuzzleLabel) this.elPuzzleLabel.textContent = 'Gates';
+    this.elPuzzlePill.classList.remove('gate-timer-active', 'gate-timer-urgent');
     var opened = this.level.openedGatesCount;
     var total = this.level.totalLockedGates;
     this.elGates.textContent = opened + ' / ' + total;
@@ -963,6 +988,21 @@
     }
     if (result.openedGates && result.openedGates.length > 0) {
       this.sound.playGateOpen();
+      var gate0 = result.openedGates[0];
+      if (gate0 && gate0.isGolden) {
+        if (this.elPortalBanner && !this.level.portalOpened) {
+          this.elPortalBanner.innerHTML =
+            '<strong>Golden Gate OPEN!</strong> Fly through within <strong>' + Math.round(gate0.timerRemaining) + 's</strong>!';
+          this.elPortalBanner.classList.remove('hidden');
+          if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+          var selfG = this;
+          this.portalBannerTimer = global.setTimeout(function () {
+            selfG.elPortalBanner.classList.add('hidden');
+          }, 4200);
+        }
+        this._updatePuzzleUI();
+        return;
+      }
       this.score += result.openedGates.length * 150;
       this._updateScoreAndProgressUI(true);
       if (this.level.portalOpened && this.level.stormEscapeActive) {
@@ -1564,7 +1604,7 @@
     }
     if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel < 2);
     if (this.elCrystalsPill) this.elCrystalsPill.classList.toggle('hidden', this.currentLevel < 3);
-    if (this.elPuzzlePill) this.elPuzzlePill.classList.toggle('hidden', this.currentLevel !== 4);
+    if (this.elPuzzlePill) this.elPuzzlePill.classList.toggle('hidden', this.currentLevel !== 4 && this.currentLevel !== 5);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -1779,6 +1819,7 @@
     this._updateMagicUI();
     this._updateWindUI();
     this._updateStageUI();
+    this._updatePuzzleUI();
   };
 
   GameApp.prototype._loop = function (now) {
@@ -1804,6 +1845,35 @@
       if (this.mode === 'playing') {
         this.elapsedTime += dt;
         this.level.update(dt, speedFactor, this.carpet.x);
+        if (this.currentLevel === 5 && this.level.goldenGateClearedNow) {
+          this.score += this.level.goldenGateClearPoints;
+          this.sound.playGateOpen();
+          this._updateScoreAndProgressUI(true);
+          this._updatePuzzleUI();
+          if (this.elPortalBanner) {
+            this.elPortalBanner.innerHTML = this.level.portalOpened
+              ? '<strong>Golden Gate Cleared!</strong> Fly into the <strong>Temple Portal</strong>!'
+              : '<strong>Golden Gate Cleared!</strong> (+' + this.level.goldenGateClearPoints + ' pts)';
+            this.elPortalBanner.classList.remove('hidden');
+            if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+            var selfClr = this;
+            this.portalBannerTimer = global.setTimeout(function () {
+              selfClr.elPortalBanner.classList.add('hidden');
+            }, 4200);
+          }
+        } else if (this.currentLevel === 5 && this.level.gateTimerExpired) {
+          this.sound.playLocked();
+          this._updatePuzzleUI();
+          if (this.elPortalBanner) {
+            this.elPortalBanner.innerHTML = '<strong>Gate Closed!</strong> Re-light all 3 switches to reopen!';
+            this.elPortalBanner.classList.remove('hidden');
+            if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+            var selfExp = this;
+            this.portalBannerTimer = global.setTimeout(function () {
+              selfExp.elPortalBanner.classList.add('hidden');
+            }, 3800);
+          }
+        }
         if (this.currentLevel === 5 && this.level.stageTransition && this.elPortalBanner && !this.level.portalOpened) {
           var stInfo = this.level.getStageInfo();
           this.sound.playGateOpen();
