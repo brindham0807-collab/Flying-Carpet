@@ -124,6 +124,8 @@
     this.elWinUnlockNote = document.getElementById('win-unlock-note');
     this.elBtnNextLevel = document.getElementById('btn-next-level');
 
+    this.elModalL2Intro = document.getElementById('modal-level2-intro');
+
     this.elTouchPad = document.getElementById('touch-pad');
     this.elTouchKnob = document.getElementById('touch-knob');
     this.elTouchUp = document.getElementById('touch-up');
@@ -179,8 +181,13 @@
 
     // Main menu buttons
     this._onClick('btn-start', function () {
-      self.sound.playStart();
-      self.startFlight(self.selectedLevel);
+      if (self.selectedLevel === 2) {
+        self.sound.playClick();
+        self.showLevel2Intro();
+      } else {
+        self.sound.playStart();
+        self.startFlight(1);
+      }
     });
     this._onClick('btn-instructions', function () {
       self.sound.playClick();
@@ -233,10 +240,10 @@
     // Level Complete modal buttons
     this._onClick('btn-next-level', function () {
       if (self.currentLevel === 1 && self.progress.level2Unlocked) {
-        self.sound.playStart();
+        self.sound.playClick();
         self.selectedLevel = 2;
         self._syncLevelSelectorUI();
-        self.startFlight(2);
+        self.showLevel2Intro();
       } else {
         self.sound.playClick();
         self.returnToMenu();
@@ -247,6 +254,16 @@
       self.startFlight(self.currentLevel);
     });
     this._onClick('btn-complete-menu', function () {
+      self.sound.playClick();
+      self.returnToMenu();
+    });
+
+    // Level 2 Intro screen buttons
+    this._onClick('btn-start-l2', function () {
+      self.sound.playStart();
+      self.startFlight(2);
+    });
+    this._onClick('btn-l2-back', function () {
       self.sound.playClick();
       self.returnToMenu();
     });
@@ -543,6 +560,9 @@
       if (this.openModal === 'instructions' || this.openModal === 'settings') {
         this.sound.playClick();
         this.closeSubModal();
+      } else if (this.mode === 'intro') {
+        this.sound.playClick();
+        this.returnToMenu();
       } else if (this.mode === 'playing') {
         this.sound.playClick();
         this.pauseFlight();
@@ -550,6 +570,13 @@
         this.sound.playClick();
         this.resumeFlight();
       }
+      return;
+    }
+
+    if (isDown && this.mode === 'intro' && (code === 'Enter' || code === 'Space')) {
+      e.preventDefault();
+      this.sound.playStart();
+      this.startFlight(2);
       return;
     }
 
@@ -766,7 +793,7 @@
       this.elIconL2Lock.classList.toggle('hidden', l2Unlocked);
     }
     if (this.elL2ChipStatus) {
-      this.elL2ChipStatus.textContent = l2Unlocked ? 'Mystic Twilight' : 'Locked';
+      this.elL2ChipStatus.textContent = l2Unlocked ? 'Windy Valley' : 'Locked';
     }
     if (this.elLockHint && l2Unlocked) {
       this.elLockHint.classList.add('hidden');
@@ -816,11 +843,36 @@
   };
 
   GameApp.prototype._getActiveThemeKey = function () {
-    // Use Mystic Twilight visuals cleanly during Level 2 without overwriting user Settings
-    if ((this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete') && this.currentLevel === 2) {
-      return 'twilight';
+    // Use Windy Valley visuals cleanly during Level 2 (including its intro screen!) without overwriting Settings
+    if (
+      this.currentLevel === 2 &&
+      (this.mode === 'intro' || this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete')
+    ) {
+      return 'valley';
     }
     return this.settings.sky;
+  };
+
+  GameApp.prototype.showLevel2Intro = function () {
+    if (!this.progress.level2Unlocked) {
+      this._showLockHint();
+      return false;
+    }
+    this._clearInputs();
+    this._clearTimers();
+    this.currentLevel = 2;
+    this.selectedLevel = 2;
+    this.mode = 'intro';
+    this.openModal = 'level2-intro';
+    this._hideAllModals();
+    this.elMenu.classList.add('hidden');
+    this.elHud.classList.add('hidden');
+    this.elHint.classList.add('hidden');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
+    this.sound.setAmbienceActive(false);
+    this._updateTouchVisibility();
+    if (this.elModalL2Intro) this.elModalL2Intro.classList.remove('hidden');
+    return true;
   };
 
   GameApp.prototype.triggerLevelComplete = function () {
@@ -877,7 +929,7 @@
     }
     if (this.elBtnNextLevel) {
       this.elBtnNextLevel.classList.toggle('hidden', this.currentLevel !== 1);
-      this.elBtnNextLevel.textContent = 'Next Level: Mystic Twilight';
+      this.elBtnNextLevel.textContent = 'Next Level: Windy Valley';
     }
     if (this.elModalComplete) this.elModalComplete.classList.remove('hidden');
   };
@@ -1005,6 +1057,8 @@
       this.elModalGameOver.classList.remove('hidden');
     } else if (name === 'complete' && this.elModalComplete) {
       this.elModalComplete.classList.remove('hidden');
+    } else if (name === 'level2-intro' && this.elModalL2Intro) {
+      this.elModalL2Intro.classList.remove('hidden');
     }
   };
 
@@ -1024,6 +1078,7 @@
     this.elModalSettings.classList.add('hidden');
     if (this.elModalGameOver) this.elModalGameOver.classList.add('hidden');
     if (this.elModalComplete) this.elModalComplete.classList.add('hidden');
+    if (this.elModalL2Intro) this.elModalL2Intro.classList.add('hidden');
   };
 
   GameApp.prototype._resize = function () {
@@ -1087,13 +1142,20 @@
       // Subtle responsive parallax speed matching left/right flight direction
       var horizFactor = this.mode === 'playing' ? Math.max(-0.28, Math.min(0.45, this.carpet.vx / 700)) : 0;
       var speedFactor =
-        this.mode === 'playing' ? Math.max(0.55, 1.15 + horizFactor + this.carpet.boostAmount * 1.15) :
-        (this.mode === 'gameover' || this.mode === 'complete') ? 0.25 : 0.72;
+        this.mode === 'playing' ? Math.max(0.55, (this.currentLevel === 2 ? 1.28 : 1.15) + horizFactor + this.carpet.boostAmount * 1.15) :
+        (this.mode === 'gameover' || this.mode === 'complete') ? 0.25 :
+        this.mode === 'intro' ? 1.0 : 0.72;
       this.world.update(dt, speedFactor);
 
       if (this.mode === 'playing') {
         this.elapsedTime += dt;
         this.level.update(dt, speedFactor, this.carpet.x);
+      }
+
+      // Gentle swaying Windy Valley breeze during Level 2 flight (stays fun & fair!)
+      if (this.mode === 'playing' && this.currentLevel === 2) {
+        var breezeY = Math.sin(this.world.time * 1.45) * 18;
+        this.carpet.y += breezeY * dt;
       }
 
       this.carpet.update(
@@ -1104,7 +1166,7 @@
           insets: this.mode === 'playing' ? this._getPlayableInsets() : null
         },
         this.input,
-        (this.mode === 'gameover' || this.mode === 'complete') ? 'paused' : this.mode,
+        this.mode === 'intro' ? 'menu' : (this.mode === 'gameover' || this.mode === 'complete') ? 'paused' : this.mode,
         this.settings.sensitivity,
         quality,
         carpetStyle

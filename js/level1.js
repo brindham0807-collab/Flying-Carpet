@@ -49,15 +49,17 @@
       starCount: 5,
       starPoints: 100,
       scrollSpeed: 148,
+      gapMultiplier: 1.0,
       starBlueprint: STAR_BLUEPRINT_L1
     },
     2: {
       number: 2,
-      name: 'Mystic Twilight',
-      theme: 'twilight',
+      name: 'Windy Valley',
+      theme: 'valley',
       starCount: 7,
       starPoints: 120,
-      scrollSpeed: 178,
+      scrollSpeed: 184,
+      gapMultiplier: 0.86,
       starBlueprint: STAR_BLUEPRINT_L2
     }
   };
@@ -200,7 +202,7 @@
     this.distance = 0;
 
     var spawnX = Math.max(this.width * 0.96, this.width + 80);
-    var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (this.levelNumber === 2 ? 0.9 : 1.0);
+    var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     for (var i = 0; i < 6; i += 1) {
       var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
       this.patternIndex += 1;
@@ -270,9 +272,10 @@
   };
 
   Level1SkyGarden.prototype.update = function (dt, speedFactor, carpetX) {
+    var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
     var speed = this.baseScrollSpeed * (speedFactor || 1);
     this.distance += speed * dt;
-    var spacingMul = this.width < 640 ? 0.88 : 1.04;
+    var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     var rightmostX = this.width;
     var play = this._getPlayableSpan();
     var i, obs, st;
@@ -485,6 +488,8 @@
         this._drawStormCloud(ctx, obs, time);
       } else if (obs.type === 'rock') {
         this._drawSkyRock(ctx, obs, time);
+      } else if (this.levelNumber === 2) {
+        this._drawValleyMountainObstacle(ctx, obs, time);
       } else {
         this._drawGardenIsland(ctx, obs, time);
       }
@@ -904,6 +909,102 @@
     ctx.beginPath();
     ctx.arc(-30 * s, -42 * s, 13 * s, 0, Math.PI * 2);
     ctx.arc(-14 * s, -39 * s, 12 * s, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  Level1SkyGarden.prototype._drawValleyMountainObstacle = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Warm alpine shadow halo so obstacle mountains stand out vividly
+    var halo = ctx.createRadialGradient(0, 8 * s, 14 * s, 0, 8 * s, 90 * s);
+    halo.addColorStop(0, flash > 0 ? 'rgba(255, 115, 95, 0.5)' : 'rgba(32, 36, 68, 0.28)');
+    halo.addColorStop(1, 'rgba(32, 36, 68, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, 10 * s, 90 * s, 56 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cascading mountain waterfall streaming off the right ledge (decorative, non-colliding)
+    var wfX = 24 * s;
+    var wfW = 12 * s;
+    var wfLen = 96 * s;
+    var wfGrad = ctx.createLinearGradient(0, 0, 0, wfLen);
+    wfGrad.addColorStop(0, 'rgba(182, 246, 255, 0.85)');
+    wfGrad.addColorStop(0.65, 'rgba(164, 232, 255, 0.65)');
+    wfGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = wfGrad;
+    ctx.fillRect(wfX - wfW * 0.5, 2 * s, wfW, wfLen);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = Math.max(1.0, 1.8 * s);
+    for (var st = 0; st < 2; st += 1) {
+      var off = (time * 130 + st * 42) % (wfLen * 0.8);
+      ctx.beginPath();
+      ctx.moveTo(wfX + (st === 0 ? -2.4 : 2.4) * s, off);
+      ctx.lineTo(wfX + (st === 0 ? -2.4 : 2.4) * s, off + 18 * s);
+      ctx.stroke();
+    }
+
+    // Floating rocky underside
+    ctx.beginPath();
+    ctx.moveTo(-66 * s, 0);
+    ctx.lineTo(-52 * s, 26 * s);
+    ctx.lineTo(-22 * s, 44 * s);
+    ctx.lineTo(0, 58 * s);
+    ctx.lineTo(28 * s, 42 * s);
+    ctx.lineTo(54 * s, 24 * s);
+    ctx.lineTo(66 * s, 0);
+    ctx.closePath();
+    var rockGrad = ctx.createLinearGradient(0, 0, 0, 58 * s);
+    rockGrad.addColorStop(0, flash > 0 ? '#f0948d' : '#95a2b8');
+    rockGrad.addColorStop(0.55, flash > 0 ? '#bd4e54' : '#5e6b87');
+    rockGrad.addColorStop(1, flash > 0 ? '#732934' : '#323a52');
+    ctx.fillStyle = rockGrad;
+    ctx.fill();
+    ctx.strokeStyle = flash > 0 ? '#ffe0d9' : '#2d354d';
+    ctx.lineWidth = Math.max(1.4, 2.2 * s);
+    ctx.stroke();
+
+    // Snow-capped mini peak rising on the floating mountain
+    ctx.fillStyle = '#475570';
+    ctx.beginPath();
+    ctx.moveTo(-46 * s, 0);
+    ctx.lineTo(-10 * s, -48 * s);
+    ctx.lineTo(22 * s, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#8b9cb5';
+    ctx.beginPath();
+    ctx.moveTo(-46 * s, 0);
+    ctx.lineTo(-10 * s, -48 * s);
+    ctx.lineTo(-6 * s, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fff6ea';
+    ctx.beginPath();
+    ctx.moveTo(-24 * s, -26 * s);
+    ctx.lineTo(-10 * s, -48 * s);
+    ctx.lineTo(4 * s, -24 * s);
+    ctx.lineTo(-5 * s, -28 * s);
+    ctx.lineTo(-14 * s, -22 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Alpine emerald-teal cliff shelf
+    ctx.fillStyle = '#2d6858';
+    ctx.beginPath();
+    ctx.ellipse(0, 5 * s, 68 * s, 13 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#53a688';
+    ctx.beginPath();
+    ctx.ellipse(0, -1 * s, 65 * s, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#8fd4af';
+    ctx.beginPath();
+    ctx.ellipse(-6 * s, -4 * s, 48 * s, 5.5 * s, 0, 0, Math.PI * 2);
     ctx.fill();
   };
 

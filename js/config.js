@@ -59,6 +59,44 @@
       haze: 'rgba(232, 248, 242, 0.24)',
       moteColor: '255, 240, 210'
     },
+    valley: {
+      name: 'Windy Valley',
+      skyStops: [
+        [0.0, '#203661'],
+        [0.28, '#486096'],
+        [0.56, '#8f7ba6'],
+        [0.8, '#dc9d85'],
+        [1.0, '#ffe1a8']
+      ],
+      sun: { x: 0.28, y: 0.28, radius: 56, core: '#fff8de', glow: 'rgba(255, 214, 134, 0.56)', outer: 'rgba(255, 166, 108, 0)' },
+      rayColor: 'rgba(255, 232, 180, 0.085)',
+      starAlpha: 0.14,
+      aurora: false,
+      petals: false,
+      windy: true,
+      mountains: true,
+      cloudFar: { top: '#fff2e2', mid: '#e2ccd6', bottom: '#9b93b8' },
+      cloudMid: { top: '#fff8ee', mid: '#efd7cf', bottom: '#9a8eb3' },
+      cloudNear: { top: 'rgba(255, 248, 235, 0.84)', bottom: 'rgba(182, 166, 206, 0.4)' },
+      island: {
+        grassTop: '#7ac79b',
+        grassMid: '#4f997a',
+        grassDark: '#2e6656',
+        rockLight: '#9ca8bd',
+        rockMid: '#68748f',
+        rockDark: '#3f4961',
+        foliageLight: '#9be0b5',
+        foliageMid: '#4e9c7a',
+        foliageDark: '#29614e',
+        trunk: '#52424d',
+        waterfall: 'rgba(190, 248, 255, 0.86)',
+        crystal: '#9ef2ff',
+        crystalGlow: 'rgba(138, 232, 255, 0.52)',
+        rim: 'rgba(255, 228, 178, 0.5)'
+      },
+      haze: 'rgba(255, 208, 164, 0.24)',
+      moteColor: '255, 244, 214'
+    },
     dawn: {
       name: 'Golden Dawn',
       skyStops: [

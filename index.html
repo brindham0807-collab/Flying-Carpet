@@ -261,13 +261,36 @@
         </div>
 
         <div id="win-unlock-note" class="unlock-note hidden">
-          Level 2: Mystic Twilight Unlocked!
+          Level 2: Windy Valley Unlocked!
         </div>
 
         <div class="modal-actions-stack">
-          <button id="btn-next-level" type="button" class="btn btn-primary">Next Level</button>
+          <button id="btn-next-level" type="button" class="btn btn-primary">Next Level: Windy Valley</button>
           <button id="btn-play-again" type="button" class="btn btn-secondary">Play Again</button>
           <button id="btn-complete-menu" type="button" class="btn btn-ghost">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level 2: Windy Valley Introduction Screen -->
+    <section id="modal-level2-intro" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="l2-intro-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel modal-compact l2-intro-panel">
+        <p class="eyebrow">Level 2 &bull; New Realm</p>
+        <h2 id="l2-intro-title" class="modal-title valley-title">Windy Valley</h2>
+        <p class="modal-lead">
+          Towering floating mountains, rushing waterfalls, and swift golden gusts await across the valley sky!
+        </p>
+
+        <ul class="intro-list">
+          <li><strong>Same Controls:</strong> Fly with <kbd>Arrow Keys / WASD</kbd>, <kbd>Touch Pad</kbd>, or drag &mdash; hold <kbd>Space</kbd> to boost.</li>
+          <li><strong>Higher Challenge:</strong> Slightly faster flight, tighter gaps, and gentle swaying valley breezes.</li>
+          <li><strong>Goal:</strong> Collect all <strong>7 glowing stars</strong> (+120 pts each) and enter the <strong>Finish Portal</strong>!</li>
+        </ul>
+
+        <div class="modal-actions-stack">
+          <button id="btn-start-l2" type="button" class="btn btn-primary">Begin Flight</button>
+          <button id="btn-l2-back" type="button" class="btn btn-ghost">Return to Title</button>
         </div>
       </div>
     </section>
@@ -337,6 +360,7 @@
             </div>
             <select id="setting-sky" class="setting-control">
               <option value="garden">Sky Garden (Level 1)</option>
+              <option value="valley">Windy Valley (Level 2)</option>
               <option value="dawn">Golden Dawn</option>
               <option value="day">Sky Kingdom</option>
               <option value="twilight">Mystic Twilight</option>

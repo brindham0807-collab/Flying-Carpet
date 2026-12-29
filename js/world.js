@@ -20,6 +20,7 @@
     this.birds = [];
     this.motes = [];
     this.petals = [];
+    this.windStreaks = [];
     this._initEntities();
   }
 
@@ -98,6 +99,19 @@
         spin: rand(0, Math.PI * 2),
         spinSpeed: rand(-2.2, 2.2),
         swayPhase: rand(0, Math.PI * 2)
+      });
+    }
+
+    this.windStreaks = [];
+    for (i = 0; i < 14; i += 1) {
+      this.windStreaks.push({
+        x: rand(0, this.width * 1.2),
+        y: rand(this.height * 0.1, this.height * 0.88),
+        len: rand(75, 165),
+        speed: rand(210, 360),
+        alpha: rand(0.14, 0.34),
+        phase: rand(0, Math.PI * 2),
+        amp: rand(4, 11)
       });
     }
   };
@@ -227,6 +241,7 @@
     scaleList(this.birds);
     scaleList(this.motes);
     scaleList(this.petals);
+    scaleList(this.windStreaks);
   };
 
   World.prototype.update = function (dt, speedFactor) {
@@ -327,6 +342,16 @@
         pt.x = rand(0, this.width * 1.2);
       }
     }
+
+    // Flowing wind gust ribbons for Windy Valley
+    for (i = 0; i < this.windStreaks.length; i += 1) {
+      var ws = this.windStreaks[i];
+      ws.x -= ws.speed * speedMul * dt;
+      if (ws.x < -ws.len - 40) {
+        ws.x = this.width + rand(20, 180);
+        ws.y = rand(this.height * 0.1, this.height * 0.88);
+      }
+    }
   };
 
   World.prototype.drawBackground = function (ctx, theme, quality) {
@@ -373,9 +398,13 @@
       this._drawCloud(ctx, this.cloudsFar[i], theme.cloudFar, 0.72);
     }
 
-    // 7. Far floating islands
+    // 7. Far floating islands (or snow-dusted floating mountains in Windy Valley!)
     for (i = 0; i < this.islandsFar.length; i += 1) {
-      this._drawIsland(ctx, this.islandsFar[i], theme, 0.78);
+      if (theme.mountains) {
+        this._drawFloatingMountain(ctx, this.islandsFar[i], theme, 0.78);
+      } else {
+        this._drawIsland(ctx, this.islandsFar[i], theme, 0.78);
+      }
     }
 
     // 8. Mid atmospheric haze
@@ -391,9 +420,13 @@
       this._drawCloud(ctx, this.cloudsMid[i], theme.cloudMid, 0.88);
     }
 
-    // 10. Hero mid floating islands
+    // 10. Hero mid floating islands (or alpine mountain ranges with long waterfalls in Windy Valley!)
     for (i = 0; i < this.islandsMid.length; i += 1) {
-      this._drawIsland(ctx, this.islandsMid[i], theme, 1.0);
+      if (theme.mountains) {
+        this._drawFloatingMountain(ctx, this.islandsMid[i], theme, 0.96);
+      } else {
+        this._drawIsland(ctx, this.islandsMid[i], theme, 1.0);
+      }
     }
   };
 
@@ -436,6 +469,33 @@
         ctx.ellipse(0, 0, pt.size, pt.size * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Sweeping translucent wind gust ribbons in Windy Valley
+    if (theme.windy) {
+      var wsLimit = Math.max(5, Math.round(this.windStreaks.length * quality.particleScale));
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (i = 0; i < wsLimit; i += 1) {
+        var ws = this.windStreaks[i];
+        var wy = ws.y + Math.sin(this.time * 2.2 + ws.phase) * ws.amp;
+        var wg = ctx.createLinearGradient(ws.x, wy, ws.x + ws.len, wy);
+        wg.addColorStop(0, 'rgba(255, 250, 238, 0)');
+        wg.addColorStop(0.5, 'rgba(255, 250, 238, ' + ws.alpha.toFixed(3) + ')');
+        wg.addColorStop(1, 'rgba(255, 250, 238, 0)');
+        ctx.strokeStyle = wg;
+        ctx.lineWidth = i % 3 === 0 ? 2.4 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ws.x, wy);
+        ctx.quadraticCurveTo(
+          ws.x + ws.len * 0.5,
+          wy + Math.sin(this.time * 3.4 + ws.phase) * 9,
+          ws.x + ws.len,
+          wy
+        );
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -738,6 +798,143 @@
     ctx.fillStyle = pal.grassTop;
     ctx.beginPath();
     ctx.ellipse(-w * 0.04, -5 * s, w * 0.46, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  };
+
+  World.prototype._drawFloatingMountain = function (ctx, isl, theme, opacity) {
+    var pal = theme.island;
+    var s = isl.scale;
+    var x = isl.x;
+    var y = isl.y + Math.sin(this.time * 0.75 + isl.bobPhase) * (isl.bobAmp * 0.85);
+    var w = isl.width * 1.12;
+    var peakH = 108 * s;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(x, y);
+
+    // 1. Dramatic long cascading waterfall plunging into valley mist
+    var wfX = isl.waterfallOx * 0.65;
+    var wfW = 16 * s;
+    var wfLen = isl.rockDepth * 1.85;
+    var wfGrad = ctx.createLinearGradient(0, 0, 0, wfLen);
+    wfGrad.addColorStop(0, pal.waterfall);
+    wfGrad.addColorStop(0.62, pal.waterfall);
+    wfGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = wfGrad;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(wfX - wfW * 0.5, -2 * s, wfW, wfLen, wfW * 0.45);
+    } else {
+      ctx.rect(wfX - wfW * 0.5, -2 * s, wfW, wfLen);
+    }
+    ctx.fill();
+
+    // Animated rushing waterfall sheen streaks
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+    ctx.lineWidth = Math.max(1.1, 2.0 * s);
+    for (var st = 0; st < 3; st += 1) {
+      var offset = (this.time * 135 + st * 38) % (wfLen * 0.82);
+      ctx.beginPath();
+      ctx.moveTo(wfX + (st - 1) * 3.8 * s, offset);
+      ctx.lineTo(wfX + (st - 1) * 3.8 * s, offset + 22 * s);
+      ctx.stroke();
+    }
+
+    // Soft mist puff where waterfall spills off the cliff rim
+    ctx.fillStyle = 'rgba(240, 252, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(wfX, 4 * s, wfW * 1.15, 7 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Jagged floating canyon underside
+    var rockGrad = ctx.createLinearGradient(-w * 0.4, 0, w * 0.4, isl.rockDepth * 1.1);
+    rockGrad.addColorStop(0, pal.rockLight);
+    rockGrad.addColorStop(0.5, pal.rockMid);
+    rockGrad.addColorStop(1, pal.rockDark);
+    ctx.fillStyle = rockGrad;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.4, isl.rockDepth * 0.42);
+    ctx.lineTo(-w * 0.22, isl.rockDepth * 0.72);
+    ctx.lineTo(-w * 0.04, isl.rockDepth * 1.12);
+    ctx.lineTo(w * 0.16, isl.rockDepth * 0.82);
+    ctx.lineTo(w * 0.36, isl.rockDepth * 0.48);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm sunlit left underside cliff facet
+    ctx.fillStyle = pal.rim;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.4, isl.rockDepth * 0.42);
+    ctx.lineTo(-w * 0.06, isl.rockDepth * 0.9);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Towering twin alpine mountain peaks rising above the floating ridge
+    // Back secondary peak
+    ctx.fillStyle = pal.rockMid;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.02, 2 * s);
+    ctx.lineTo(w * 0.24, -peakH * 0.72);
+    ctx.lineTo(w * 0.48, 2 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff3e8';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.13, -peakH * 0.38);
+    ctx.lineTo(w * 0.24, -peakH * 0.72);
+    ctx.lineTo(w * 0.35, -peakH * 0.36);
+    ctx.lineTo(w * 0.25, -peakH * 0.44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Primary hero peak
+    ctx.fillStyle = pal.rockDark;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.46, 2 * s);
+    ctx.lineTo(-w * 0.1, -peakH);
+    ctx.lineTo(w * 0.26, 2 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit warm face of main peak
+    ctx.fillStyle = pal.rockLight;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.46, 2 * s);
+    ctx.lineTo(-w * 0.1, -peakH);
+    ctx.lineTo(-w * 0.04, 2 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow-dusted sunlit peak crown
+    ctx.fillStyle = '#fff8ef';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.24, -peakH * 0.62);
+    ctx.lineTo(-w * 0.1, -peakH);
+    ctx.lineTo(w * 0.05, -peakH * 0.6);
+    ctx.lineTo(-w * 0.06, -peakH * 0.68);
+    ctx.lineTo(-w * 0.15, -peakH * 0.56);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Piney alpine ridge shelf
+    ctx.fillStyle = pal.grassDark;
+    ctx.beginPath();
+    ctx.ellipse(0, 6 * s, w * 0.52, 13 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.grassMid;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.5, 11 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.grassTop;
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.08, -4 * s, w * 0.36, 6 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
