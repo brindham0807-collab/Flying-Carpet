@@ -10,9 +10,12 @@
     level2Unlocked: false,
     level2Completed: false,
     level3Unlocked: false,
+    level3Completed: false,
+    level4Unlocked: false,
     bestScoreL1: 0,
     bestScoreL2: 0,
-    bestScoreL3: 0
+    bestScoreL3: 0,
+    bestScoreL4: 0
   };
 
   var DEFAULT_SETTINGS = {
@@ -247,6 +250,45 @@
       },
       haze: 'rgba(116, 78, 214, 0.24)',
       moteColor: '255, 168, 232'
+    },
+    storm: {
+      name: 'Storm Kingdom',
+      skyStops: [
+        [0.0, '#091026'],
+        [0.28, '#17234d'],
+        [0.56, '#2b396b'],
+        [0.82, '#4a4a82'],
+        [1.0, '#78669c']
+      ],
+      sun: { x: 0.72, y: 0.22, radius: 44, core: '#e6f4ff', glow: 'rgba(130, 206, 255, 0.48)', outer: 'rgba(110, 148, 255, 0)' },
+      rayColor: 'rgba(176, 224, 255, 0.08)',
+      starAlpha: 0.35,
+      aurora: false,
+      petals: false,
+      windy: true,
+      mountains: true,
+      cave: false,
+      cloudFar: { top: '#7884b0', mid: '#48517d', bottom: '#262d52' },
+      cloudMid: { top: '#8c96c2', mid: '#4d5682', bottom: '#272f54' },
+      cloudNear: { top: 'rgba(164, 184, 232, 0.42)', bottom: 'rgba(42, 50, 92, 0.32)' },
+      island: {
+        grassTop: '#5ca3a8',
+        grassMid: '#3a7285',
+        grassDark: '#204659',
+        rockLight: '#7d88ad',
+        rockMid: '#4c5678',
+        rockDark: '#262d47',
+        foliageLight: '#82d4d9',
+        foliageMid: '#418596',
+        foliageDark: '#1f4e61',
+        trunk: '#33344d',
+        waterfall: 'rgba(176, 238, 255, 0.82)',
+        crystal: '#ffe27a',
+        crystalGlow: 'rgba(255, 226, 122, 0.65)',
+        rim: 'rgba(196, 228, 255, 0.46)'
+      },
+      haze: 'rgba(92, 118, 178, 0.28)',
+      moteColor: '200, 234, 255'
     }
   };
 
@@ -357,6 +399,13 @@
       // Strictly ensure Level 3 can only be unlocked once Level 2 is completed
       result.level3Unlocked = result.level2Completed && raw.level3Unlocked;
     }
+    if (typeof raw.level3Completed === 'boolean') {
+      result.level3Completed = result.level2Completed && raw.level3Completed;
+    }
+    if (typeof raw.level4Unlocked === 'boolean') {
+      // Strictly ensure Level 4 can only be unlocked once Level 3 is completed
+      result.level4Unlocked = result.level3Completed && raw.level4Unlocked;
+    }
     if (typeof raw.bestScoreL1 === 'number' && isFinite(raw.bestScoreL1)) {
       result.bestScoreL1 = Math.max(0, Math.round(raw.bestScoreL1));
     }
@@ -365,6 +414,9 @@
     }
     if (typeof raw.bestScoreL3 === 'number' && isFinite(raw.bestScoreL3)) {
       result.bestScoreL3 = Math.max(0, Math.round(raw.bestScoreL3));
+    }
+    if (typeof raw.bestScoreL4 === 'number' && isFinite(raw.bestScoreL4)) {
+      result.bestScoreL4 = Math.max(0, Math.round(raw.bestScoreL4));
     }
     return result;
   }

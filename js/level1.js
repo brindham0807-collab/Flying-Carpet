@@ -226,8 +226,23 @@
       starPoints: 140,
       coinCount: 10,
       crystalCount: CRYSTAL_BLUEPRINT_L3.length,
+      requiresAllCrystals: true,
       scrollSpeed: 196,
       gapMultiplier: 0.94,
+      pattern: LEVEL3_PATTERN,
+      starBlueprint: STAR_BLUEPRINT_L3
+    },
+    4: {
+      number: 4,
+      name: 'Storm Kingdom',
+      theme: 'storm',
+      starCount: 10,
+      starPoints: 160,
+      coinCount: 10,
+      crystalCount: CRYSTAL_BLUEPRINT_L3.length,
+      requiresAllCrystals: true,
+      scrollSpeed: 212,
+      gapMultiplier: 0.88,
       pattern: LEVEL3_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L3
     }
@@ -237,7 +252,7 @@
     this.width = Math.max(320, width || 1280);
     this.height = Math.max(240, height || 720);
     this.insets = insets || { top: 68, right: 8, bottom: 18, left: 8 };
-    this.levelNumber = (levelNumber === 2 || levelNumber === 3) ? levelNumber : 1;
+    this.levelNumber = (levelNumber === 2 || levelNumber === 3 || levelNumber === 4) ? levelNumber : 1;
     var lc = LEVEL_CONFIGS[this.levelNumber];
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
@@ -401,7 +416,7 @@
 
   Level1SkyGarden.prototype._buildWindZones = function () {
     this.windZones = [];
-    if (this.levelNumber !== 2) return;
+    if (this.levelNumber !== 2 && this.levelNumber !== 4) return;
     var play = this._getPlayableSpan();
     var s = this._getScale();
     var firstX = Math.max(this.width * 0.78, 520);
@@ -443,7 +458,7 @@
   };
 
   Level1SkyGarden.prototype.getWindForceAt = function (cx, cy) {
-    if (this.levelNumber !== 2 || this.windZones.length === 0) {
+    if ((this.levelNumber !== 2 && this.levelNumber !== 4) || this.windZones.length === 0) {
       return { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
     }
 
@@ -572,7 +587,7 @@
     this.width = Math.max(320, width || this.width);
     this.height = Math.max(240, height || this.height);
     if (insets) this.insets = insets;
-    if (levelNumber === 1 || levelNumber === 2 || levelNumber === 3) {
+    if (levelNumber === 1 || levelNumber === 2 || levelNumber === 3 || levelNumber === 4) {
       this.levelNumber = levelNumber;
     }
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
@@ -581,6 +596,7 @@
     this.starPoints = lc.starPoints;
     this.totalCoins = lc.coinCount || 0;
     this.totalCrystals = lc.crystalCount || 0;
+    this.requiresAllCrystals = !!lc.requiresAllCrystals;
     this.baseScrollSpeed = lc.scrollSpeed;
 
     this.obstacles = [];
@@ -702,9 +718,15 @@
     this.windZones = [];
   };
 
+  Level1SkyGarden.prototype.canUnlockPortal = function () {
+    if (this.collectedStars < this.totalStars) return false;
+    if (this.requiresAllCrystals && this.collectedCrystals < this.totalCrystals) return false;
+    return true;
+  };
+
   Level1SkyGarden.prototype.getDifficultyRamp = function () {
-    // Gradually ramps from 1.0 to 1.18 in Level 3 over 14,000px while staying strictly playable
-    if (this.levelNumber !== 3) return 1.0;
+    // Gradually ramps from 1.0 to 1.18 in Level 3 & 4 over 14,000px while staying strictly playable
+    if (this.levelNumber < 3) return 1.0;
     return 1 + Math.min(0.18, (this.distance / 14000) * 0.18);
   };
 
@@ -969,7 +991,7 @@
       }
     }
 
-    if (this.collectedStars >= this.totalStars && !this.portalOpened) {
+    if (this.canUnlockPortal() && !this.portalOpened) {
       this.spawnPortal();
     }
 
@@ -1020,6 +1042,11 @@
         life: 1.25,
         color: '#fff2a6'
       });
+    }
+
+    // Unlock Crystal Exit Portal when ALL required crystals AND stars are gathered!
+    if (this.canUnlockPortal() && !this.portalOpened) {
+      this.spawnPortal();
     }
 
     return { items: items, bonusAwarded: bonusAwarded };
@@ -1222,8 +1249,8 @@
       ctx.restore();
     }
 
-    // Draw approaching danger warning indicators along right edge for Level 3 gates & narrow barriers
-    if (this.levelNumber === 3) {
+    // Draw approaching danger warning indicators along right edge for Level 3+ gates & narrow barriers
+    if (this.levelNumber >= 3) {
       this._drawWarningIndicators(ctx, time);
     }
 
@@ -1606,6 +1633,7 @@
     var ry = 82 * s;
     var pulse = 1 + 0.055 * Math.sin(time * 4.2);
     var isCave = this.levelNumber === 3;
+    var isStorm = this.levelNumber === 4;
 
     ctx.save();
     ctx.translate(portal.x, portal.y);
@@ -1699,7 +1727,7 @@
     ctx.textAlign = 'center';
     ctx.strokeStyle = 'rgba(20, 18, 48, 0.86)';
     ctx.lineWidth = 4;
-    var label = isCave ? 'CRYSTAL PORTAL' : 'VALLEY PORTAL';
+    var label = isStorm ? 'STORM PORTAL' : isCave ? 'CRYSTAL EXIT' : 'VALLEY PORTAL';
     ctx.strokeText(label, 0, -ry - 22 * s);
     ctx.fillStyle = '#fff8cf';
     ctx.fillText(label, 0, -ry - 22 * s);

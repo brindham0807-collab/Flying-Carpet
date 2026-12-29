@@ -40,8 +40,8 @@
         </h1>
         <p class="subtitle">Drift across sunlit clouds and ancient floating islands</p>
 
-        <!-- Level Selector (Level 2 unlocks after L1; Level 3 unlocks after L2) -->
-        <div class="level-select level-select-3" role="group" aria-label="Select Level">
+        <!-- Level Selector (L2 unlocks after L1; L3 after L2; L4 after L3) -->
+        <div class="level-select level-select-grid" role="group" aria-label="Select Level">
           <button id="btn-select-l1" type="button" class="level-chip active" aria-pressed="true">
             <span class="level-chip-num">Level 1</span>
             <span class="level-chip-name">Sky Garden</span>
@@ -63,6 +63,15 @@
               <span class="level-chip-num">Level 3</span>
             </span>
             <span id="l3-chip-status" class="level-chip-name">Locked</span>
+          </button>
+          <button id="btn-select-l4" type="button" class="level-chip locked" aria-pressed="false" aria-disabled="true">
+            <span class="level-chip-top">
+              <svg id="icon-l4-lock" class="lock-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-3a2 2 0 0 1 4 0v3h-4V7z" fill="currentColor"/>
+              </svg>
+              <span class="level-chip-num">Level 4</span>
+            </span>
+            <span id="l4-chip-status" class="level-chip-name">Locked</span>
           </button>
         </div>
         <p id="lock-hint" class="lock-hint hidden" role="status">Complete Level 1 to unlock Level 2!</p>
@@ -281,6 +290,7 @@
     <section id="modal-complete" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
       <div class="modal-backdrop"></div>
       <div id="victory-fx" class="victory-fx" aria-hidden="true"></div>
+      <div class="victory-aura" aria-hidden="true"></div>
       <div class="modal-panel modal-compact victory-panel">
         <div class="victory-crown" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 2l2.7 6.3L21 9.2l-4.7 4.4 1.3 6.4L12 16.8 6.4 20l1.3-6.4L3 9.2l6.3-.9z" fill="currentColor"/></svg>
@@ -448,6 +458,7 @@
               <option value="garden">Sky Garden (Level 1)</option>
               <option value="valley">Windy Valley (Level 2)</option>
               <option value="crystal">Crystal Cave (Level 3)</option>
+              <option value="storm">Storm Kingdom (Level 4)</option>
               <option value="dawn">Golden Dawn</option>
               <option value="day">Sky Kingdom</option>
               <option value="twilight">Mystic Twilight</option>

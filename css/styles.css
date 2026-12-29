@@ -199,16 +199,17 @@ input {
   margin-bottom: 14px;
 }
 
-.level-select-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.level-select-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.level-select-3 .level-chip {
-  padding: 9px 6px;
+.level-select-grid .level-chip {
+  padding: 9px 8px;
 }
 
-.level-select-3 .level-chip-name {
-  font-size: 0.74rem;
+.level-select-grid .level-chip-name {
+  font-size: 0.79rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -802,6 +803,32 @@ input {
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
+}
+
+.victory-aura {
+  position: absolute;
+  width: min(86vw, 520px);
+  height: min(86vw, 520px);
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    rgba(98, 232, 255, 0.24),
+    rgba(180, 122, 255, 0.24),
+    rgba(255, 115, 200, 0.22),
+    rgba(255, 218, 92, 0.26),
+    rgba(98, 232, 255, 0.24)
+  );
+  filter: blur(28px);
+  opacity: 0.72;
+  animation: auraSpin 9s linear infinite;
+}
+
+@keyframes auraSpin {
+  from { transform: rotate(0deg) scale(0.95); }
+  50% { transform: rotate(180deg) scale(1.06); }
+  to { transform: rotate(360deg) scale(0.95); }
 }
 
 .confetti-piece {
