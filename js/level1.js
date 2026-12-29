@@ -302,9 +302,25 @@
       coinCount: 10,
       crystalCount: CRYSTAL_BLUEPRINT_L3.length,
       requiresAllCrystals: true,
+      requiresAllGates: true,
       scrollSpeed: 212,
       gapMultiplier: 0.88,
       pattern: LEVEL4_PATTERN,
+      starBlueprint: STAR_BLUEPRINT_L3
+    },
+    5: {
+      number: 5,
+      name: 'Sky Temple',
+      theme: 'temple',
+      starCount: 12,
+      starPoints: 180,
+      coinCount: 10,
+      crystalCount: CRYSTAL_BLUEPRINT_L3.length,
+      requiresAllCrystals: true,
+      requiresAllGates: false,
+      scrollSpeed: 220,
+      gapMultiplier: 0.86,
+      pattern: LEVEL3_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L3
     }
   };
@@ -313,7 +329,7 @@
     this.width = Math.max(320, width || 1280);
     this.height = Math.max(240, height || 720);
     this.insets = insets || { top: 68, right: 8, bottom: 18, left: 8 };
-    this.levelNumber = (levelNumber === 2 || levelNumber === 3 || levelNumber === 4) ? levelNumber : 1;
+    this.levelNumber = (levelNumber >= 2 && levelNumber <= 5) ? levelNumber : 1;
     var lc = LEVEL_CONFIGS[this.levelNumber];
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
@@ -790,7 +806,7 @@
     this.width = Math.max(320, width || this.width);
     this.height = Math.max(240, height || this.height);
     if (insets) this.insets = insets;
-    if (levelNumber === 1 || levelNumber === 2 || levelNumber === 3 || levelNumber === 4) {
+    if (levelNumber >= 1 && levelNumber <= 5) {
       this.levelNumber = levelNumber;
     }
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
@@ -800,6 +816,8 @@
     this.totalCoins = lc.coinCount || 0;
     this.totalCrystals = lc.crystalCount || 0;
     this.requiresAllCrystals = !!lc.requiresAllCrystals;
+    this.requiresAllGates = !!lc.requiresAllGates;
+    this.stormEscapeActive = false;
     this.baseScrollSpeed = lc.scrollSpeed;
 
     this.obstacles = [];
@@ -932,6 +950,9 @@
   Level1SkyGarden.prototype.spawnPortal = function () {
     if (this.portalOpened) return;
     this.portalOpened = true;
+    if (this.levelNumber === 4) {
+      this.stormEscapeActive = true;
+    }
     var play = this._getPlayableSpan();
     var s = this._getScale();
     var px = this.width + 130 * s;
@@ -960,6 +981,7 @@
   Level1SkyGarden.prototype.canUnlockPortal = function () {
     if (this.collectedStars < this.totalStars) return false;
     if (this.requiresAllCrystals && this.collectedCrystals < this.totalCrystals) return false;
+    if (this.requiresAllGates && this.openedGatesCount < this.totalLockedGates) return false;
     return true;
   };
 
@@ -1333,6 +1355,11 @@
           }
         }
       }
+    }
+
+    // Unlock Final Storm Exit Portal if all stars, crystals AND locked gates are now complete!
+    if (this.canUnlockPortal() && !this.portalOpened) {
+      this.spawnPortal();
     }
 
     return { activated: activated, openedGates: openedGates };
@@ -2218,6 +2245,7 @@
     var pulse = 1 + 0.055 * Math.sin(time * 4.2);
     var isCave = this.levelNumber === 3;
     var isStorm = this.levelNumber === 4;
+    var isTemple = this.levelNumber === 5;
 
     ctx.save();
     ctx.translate(portal.x, portal.y);
@@ -2311,7 +2339,7 @@
     ctx.textAlign = 'center';
     ctx.strokeStyle = 'rgba(20, 18, 48, 0.86)';
     ctx.lineWidth = 4;
-    var label = isStorm ? 'STORM PORTAL' : isCave ? 'CRYSTAL EXIT' : 'VALLEY PORTAL';
+    var label = isTemple ? 'TEMPLE PORTAL' : isStorm ? 'FINAL EXIT' : isCave ? 'CRYSTAL EXIT' : 'VALLEY PORTAL';
     ctx.strokeText(label, 0, -ry - 22 * s);
     ctx.fillStyle = '#fff8cf';
     ctx.fillText(label, 0, -ry - 22 * s);

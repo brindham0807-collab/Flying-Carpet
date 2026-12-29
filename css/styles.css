@@ -216,6 +216,13 @@ input {
   max-width: 100%;
 }
 
+.level-chip-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 8px;
+  padding: 9px 12px;
+}
+
 .level-chip {
   display: flex;
   flex-direction: column;

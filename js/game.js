@@ -89,12 +89,15 @@
     this.elBtnSelectL2 = document.getElementById('btn-select-l2');
     this.elBtnSelectL3 = document.getElementById('btn-select-l3');
     this.elBtnSelectL4 = document.getElementById('btn-select-l4');
+    this.elBtnSelectL5 = document.getElementById('btn-select-l5');
     this.elIconL2Lock = document.getElementById('icon-l2-lock');
     this.elIconL3Lock = document.getElementById('icon-l3-lock');
     this.elIconL4Lock = document.getElementById('icon-l4-lock');
+    this.elIconL5Lock = document.getElementById('icon-l5-lock');
     this.elL2ChipStatus = document.getElementById('l2-chip-status');
     this.elL3ChipStatus = document.getElementById('l3-chip-status');
     this.elL4ChipStatus = document.getElementById('l4-chip-status');
+    this.elL5ChipStatus = document.getElementById('l5-chip-status');
     this.elLockHint = document.getElementById('lock-hint');
     this.elHud = document.getElementById('hud');
     this.elLevelText = document.getElementById('hud-level-text');
@@ -229,6 +232,15 @@
       self.sound.playClick();
       self.selectLevel(4);
     });
+    this._onClick('btn-select-l5', function () {
+      if (!self.progress.level5Unlocked) {
+        self.sound.playLocked();
+        self._showLockHint(5);
+        return;
+      }
+      self.sound.playClick();
+      self.selectLevel(5);
+    });
 
     // Main menu buttons
     this._onClick('btn-start', function () {
@@ -241,6 +253,9 @@
       } else if (self.selectedLevel === 4) {
         self.sound.playClick();
         self.showLevel4Intro();
+      } else if (self.selectedLevel === 5) {
+        self.sound.playStart();
+        self.startFlight(5);
       } else {
         self.sound.playStart();
         self.startFlight(1);
@@ -314,6 +329,11 @@
         self.selectedLevel = 4;
         self._syncLevelSelectorUI();
         self.showLevel4Intro();
+      } else if (self.currentLevel === 4 && self.progress.level5Unlocked) {
+        self.sound.playStart();
+        self.selectedLevel = 5;
+        self._syncLevelSelectorUI();
+        self.startFlight(5);
       } else {
         self.sound.playClick();
         self.returnToMenu();
@@ -847,6 +867,8 @@
         this.elStars.textContent = 'Portal!';
       } else if (collected >= total && this.level && this.level.requiresAllCrystals && this.level.collectedCrystals < this.level.totalCrystals) {
         this.elStars.textContent = 'Crystals!';
+      } else if (collected >= total && this.level && this.level.requiresAllGates && this.level.openedGatesCount < this.level.totalLockedGates) {
+        this.elStars.textContent = 'Gates!';
       } else {
         this.elStars.textContent = collected + ' / ' + total;
       }
@@ -930,7 +952,18 @@
       this.sound.playGateOpen();
       this.score += result.openedGates.length * 150;
       this._updateScoreAndProgressUI(true);
-      if (this.elPortalBanner && !this.level.portalOpened) {
+      if (this.level.portalOpened && this.level.stormEscapeActive) {
+        this.sound.playPortalOpen();
+        if (this.elPortalBanner) {
+          this.elPortalBanner.innerHTML = '<strong>FINAL STORM ESCAPE!</strong> Enter the Exit Portal!';
+          this.elPortalBanner.classList.remove('hidden');
+          if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+          var selfEsc = this;
+          this.portalBannerTimer = global.setTimeout(function () {
+            selfEsc.elPortalBanner.classList.add('hidden');
+          }, 4800);
+        }
+      } else if (this.elPortalBanner && !this.level.portalOpened) {
         this.elPortalBanner.innerHTML = '<strong>Locked Gate Opened!</strong> (+150 pts)';
         this.elPortalBanner.classList.remove('hidden');
         if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
@@ -1139,15 +1172,11 @@
     var l2Unlocked = !!(this.progress && this.progress.level2Unlocked);
     var l3Unlocked = !!(this.progress && this.progress.level3Unlocked);
     var l4Unlocked = !!(this.progress && this.progress.level4Unlocked);
-    if (!l2Unlocked && this.selectedLevel === 2) {
-      this.selectedLevel = 1;
-    }
-    if (!l3Unlocked && this.selectedLevel === 3) {
-      this.selectedLevel = l2Unlocked ? 2 : 1;
-    }
-    if (!l4Unlocked && this.selectedLevel === 4) {
-      this.selectedLevel = l3Unlocked ? 3 : (l2Unlocked ? 2 : 1);
-    }
+    var l5Unlocked = !!(this.progress && this.progress.level5Unlocked);
+    if (!l2Unlocked && this.selectedLevel === 2) this.selectedLevel = 1;
+    if (!l3Unlocked && this.selectedLevel === 3) this.selectedLevel = l2Unlocked ? 2 : 1;
+    if (!l4Unlocked && this.selectedLevel === 4) this.selectedLevel = l3Unlocked ? 3 : (l2Unlocked ? 2 : 1);
+    if (!l5Unlocked && this.selectedLevel === 5) this.selectedLevel = l4Unlocked ? 4 : 1;
     if (this.elBtnSelectL1) {
       this.elBtnSelectL1.classList.toggle('active', this.selectedLevel === 1);
       this.elBtnSelectL1.setAttribute('aria-pressed', String(this.selectedLevel === 1));
@@ -1170,35 +1199,39 @@
       this.elBtnSelectL4.setAttribute('aria-pressed', String(l4Unlocked && this.selectedLevel === 4));
       this.elBtnSelectL4.setAttribute('aria-disabled', String(!l4Unlocked));
     }
+    if (this.elBtnSelectL5) {
+      this.elBtnSelectL5.classList.toggle('locked', !l5Unlocked);
+      this.elBtnSelectL5.classList.toggle('active', l5Unlocked && this.selectedLevel === 5);
+      this.elBtnSelectL5.setAttribute('aria-pressed', String(l5Unlocked && this.selectedLevel === 5));
+      this.elBtnSelectL5.setAttribute('aria-disabled', String(!l5Unlocked));
+    }
     if (this.elIconL2Lock) this.elIconL2Lock.classList.toggle('hidden', l2Unlocked);
     if (this.elIconL3Lock) this.elIconL3Lock.classList.toggle('hidden', l3Unlocked);
     if (this.elIconL4Lock) this.elIconL4Lock.classList.toggle('hidden', l4Unlocked);
+    if (this.elIconL5Lock) this.elIconL5Lock.classList.toggle('hidden', l5Unlocked);
     if (this.elL2ChipStatus) this.elL2ChipStatus.textContent = l2Unlocked ? 'Windy Valley' : 'Locked';
     if (this.elL3ChipStatus) this.elL3ChipStatus.textContent = l3Unlocked ? 'Crystal Cave' : 'Locked';
     if (this.elL4ChipStatus) this.elL4ChipStatus.textContent = l4Unlocked ? 'Storm Kingdom' : 'Locked';
+    if (this.elL5ChipStatus) this.elL5ChipStatus.textContent = l5Unlocked ? 'Sky Temple' : 'Locked';
   };
 
   GameApp.prototype.selectLevel = function (lvl) {
-    if (lvl === 2 && !this.progress.level2Unlocked) {
-      this._showLockHint(2);
-      return false;
-    }
-    if (lvl === 3 && !this.progress.level3Unlocked) {
-      this._showLockHint(3);
-      return false;
-    }
-    if (lvl === 4 && !this.progress.level4Unlocked) {
-      this._showLockHint(4);
-      return false;
-    }
-    this.selectedLevel = (lvl === 2 || lvl === 3 || lvl === 4) ? lvl : 1;
+    if (lvl === 2 && !this.progress.level2Unlocked) { this._showLockHint(2); return false; }
+    if (lvl === 3 && !this.progress.level3Unlocked) { this._showLockHint(3); return false; }
+    if (lvl === 4 && !this.progress.level4Unlocked) { this._showLockHint(4); return false; }
+    if (lvl === 5 && !this.progress.level5Unlocked) { this._showLockHint(5); return false; }
+    this.selectedLevel = (lvl >= 2 && lvl <= 5) ? lvl : 1;
     if (this.elLockHint) this.elLockHint.classList.add('hidden');
     this._syncLevelSelectorUI();
     return true;
   };
 
   GameApp.prototype._showLockHint = function (targetLvl) {
-    var chip = targetLvl === 4 ? this.elBtnSelectL4 : targetLvl === 3 ? this.elBtnSelectL3 : this.elBtnSelectL2;
+    var chip =
+      targetLvl === 5 ? this.elBtnSelectL5 :
+      targetLvl === 4 ? this.elBtnSelectL4 :
+      targetLvl === 3 ? this.elBtnSelectL3 :
+      this.elBtnSelectL2;
     if (chip) {
       chip.classList.remove('shake');
       void chip.offsetWidth;
@@ -1206,6 +1239,7 @@
     }
     if (this.elLockHint) {
       this.elLockHint.textContent =
+        targetLvl === 5 ? 'Complete Level 4 to unlock Level 5!' :
         targetLvl === 4 ? 'Complete Level 3 to unlock Level 4!' :
         targetLvl === 3 ? 'Complete Level 2 to unlock Level 3!' :
         'Complete Level 1 to unlock Level 2!';
@@ -1222,7 +1256,7 @@
     if (!this.elVictoryFx) return;
     this.elVictoryFx.innerHTML = '';
     var colors = ['#ffe066', '#7ef7e8', '#ff82d0', '#b89eff', '#ffffff', '#62e8ff'];
-    var count = this.currentLevel >= 3 ? 44 : 34;
+    var count = this.currentLevel >= 4 ? 56 : this.currentLevel >= 3 ? 44 : 34;
     var frag = document.createDocumentFragment();
     for (var i = 0; i < count; i += 1) {
       var piece = document.createElement('span');
@@ -1265,6 +1299,7 @@
       if (this.currentLevel === 2) return 'valley';
       if (this.currentLevel === 3) return 'crystal';
       if (this.currentLevel === 4) return 'storm';
+      if (this.currentLevel === 5) return 'temple';
     }
     return this.settings.sky;
   };
@@ -1383,8 +1418,16 @@
         isNewBest = true;
       }
     } else if (this.currentLevel === 4) {
+      if (!this.progress.level5Unlocked) unlockedMsg = 'Level 5: Sky Temple Unlocked!';
+      this.progress.level4Completed = true;
+      this.progress.level5Unlocked = true;
       if (finalScore > this.progress.bestScoreL4) {
         this.progress.bestScoreL4 = finalScore;
+        isNewBest = true;
+      }
+    } else if (this.currentLevel === 5) {
+      if (finalScore > this.progress.bestScoreL5) {
+        this.progress.bestScoreL5 = finalScore;
         isNewBest = true;
       }
     }
@@ -1422,12 +1465,13 @@
       this.elWinUnlockNote.classList.toggle('hidden', !unlockedMsg);
     }
     if (this.elBtnNextLevel) {
-      var hasNext = this.currentLevel >= 1 && this.currentLevel <= 3;
+      var hasNext = this.currentLevel >= 1 && this.currentLevel <= 4;
       this.elBtnNextLevel.classList.toggle('hidden', !hasNext);
       this.elBtnNextLevel.textContent =
         this.currentLevel === 1 ? 'Next Level: Windy Valley' :
         this.currentLevel === 2 ? 'Next Level: Crystal Cave' :
-        'Next Level: Storm Kingdom';
+        this.currentLevel === 3 ? 'Next Level: Storm Kingdom' :
+        'Next Level: Sky Temple';
     }
     this._spawnVictoryConfetti();
     if (this.elModalComplete) this.elModalComplete.classList.remove('hidden');
@@ -1451,20 +1495,12 @@
   };
 
   GameApp.prototype.startFlight = function (requestedLevel) {
-    var targetLevel = (requestedLevel === 2 || requestedLevel === 3 || requestedLevel === 4) ? requestedLevel : 1;
+    var targetLevel = (requestedLevel >= 2 && requestedLevel <= 5) ? requestedLevel : 1;
     // Strictly enforce sequential level unlock guards
-    if (targetLevel === 2 && !this.progress.level2Unlocked) {
-      this._showLockHint(2);
-      return false;
-    }
-    if (targetLevel === 3 && !this.progress.level3Unlocked) {
-      this._showLockHint(3);
-      return false;
-    }
-    if (targetLevel === 4 && !this.progress.level4Unlocked) {
-      this._showLockHint(4);
-      return false;
-    }
+    if (targetLevel === 2 && !this.progress.level2Unlocked) { this._showLockHint(2); return false; }
+    if (targetLevel === 3 && !this.progress.level3Unlocked) { this._showLockHint(3); return false; }
+    if (targetLevel === 4 && !this.progress.level4Unlocked) { this._showLockHint(4); return false; }
+    if (targetLevel === 5 && !this.progress.level5Unlocked) { this._showLockHint(5); return false; }
 
     this._clearInputs();
     this._clearTimers();
