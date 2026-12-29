@@ -1241,6 +1241,8 @@
         this._drawRotatingGate(ctx, obs, time);
       } else if (this.levelNumber === 3) {
         this._drawCrystalShelfObstacle(ctx, obs, time);
+      } else if (this.levelNumber === 4) {
+        this._drawStormKeepObstacle(ctx, obs, time);
       } else if (this.levelNumber === 2) {
         this._drawValleyMountainObstacle(ctx, obs, time);
       } else {
@@ -2406,6 +2408,62 @@
       ctx.fillStyle = '#ffffff';
       this._drawFourPointStar(ctx, -10 * s, -48 * s, 7 * s, time * 2);
     }
+  };
+
+  Level1SkyGarden.prototype._drawStormKeepObstacle = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Bright icy-blue rim halo so the floating bastion pops clearly against the dark storm sky
+    var halo = ctx.createRadialGradient(0, 4 * s, 14 * s, 0, 4 * s, 92 * s);
+    halo.addColorStop(0, flash > 0 ? 'rgba(255, 110, 110, 0.56)' : 'rgba(130, 206, 255, 0.34)');
+    halo.addColorStop(1, 'rgba(32, 42, 82, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, 8 * s, 92 * s, 58 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Jagged floating stone base
+    ctx.beginPath();
+    ctx.moveTo(-66 * s, 0);
+    ctx.lineTo(-52 * s, 26 * s);
+    ctx.lineTo(-22 * s, 44 * s);
+    ctx.lineTo(0, 56 * s);
+    ctx.lineTo(28 * s, 42 * s);
+    ctx.lineTo(54 * s, 24 * s);
+    ctx.lineTo(66 * s, 0);
+    ctx.closePath();
+    var rg = ctx.createLinearGradient(0, 0, 0, 56 * s);
+    rg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#7a87ad');
+    rg.addColorStop(0.55, flash > 0 ? '#c44b5c' : '#3f486b');
+    rg.addColorStop(1, flash > 0 ? '#6e2230' : '#1e233a');
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.strokeStyle = flash > 0 ? '#ffe0e4' : '#9ed4ff';
+    ctx.lineWidth = Math.max(1.5, 2.3 * s);
+    ctx.stroke();
+
+    // Stone bastion tower with glowing amber beacon window
+    ctx.fillStyle = flash > 0 ? '#b84255' : '#2a3254';
+    ctx.fillRect(-30 * s, -44 * s, 60 * s, 46 * s);
+    ctx.strokeStyle = '#8cc8ff';
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.strokeRect(-30 * s, -44 * s, 60 * s, 46 * s);
+
+    // Battlements
+    ctx.fillStyle = '#1b213b';
+    ctx.fillRect(-32 * s, -52 * s, 14 * s, 10 * s);
+    ctx.fillRect(-7 * s, -52 * s, 14 * s, 10 * s);
+    ctx.fillRect(18 * s, -52 * s, 14 * s, 10 * s);
+
+    // Glowing golden beacon window
+    var glowPulse = 0.78 + 0.22 * Math.sin(time * 5 + obs.seed);
+    ctx.fillStyle = 'rgba(255, 212, 92, ' + glowPulse.toFixed(2) + ')';
+    ctx.fillRect(-8 * s, -30 * s, 16 * s, 20 * s);
+
+    // Crisp shelf top edge highlight
+    ctx.fillStyle = '#8fbfff';
+    ctx.fillRect(-62 * s, -2 * s, 124 * s, 4 * s);
   };
 
   Level1SkyGarden.prototype._drawCrystalBarrier = function (ctx, obs, time) {

@@ -23,6 +23,10 @@
     this.windStreaks = [];
     this.caveClustersFar = [];
     this.caveClustersMid = [];
+    this.raindrops = [];
+    this.lightningTimer = 2.8;
+    this.lightningFlash = 0;
+    this.lightningBolt = null;
     this._initEntities();
   }
 
@@ -139,6 +143,18 @@
         color: colorKeys[(i + 1) % 3],
         phase: rand(0, Math.PI * 2),
         speed: 38
+      });
+    }
+
+    // Animated slanted raindrop streaks for Level 4: Storm Kingdom
+    this.raindrops = [];
+    for (i = 0; i < 75; i += 1) {
+      this.raindrops.push({
+        x: rand(0, this.width),
+        y: rand(0, this.height),
+        len: rand(14, 26),
+        speed: rand(520, 760),
+        alpha: rand(0.18, 0.42)
       });
     }
   };
@@ -271,6 +287,7 @@
     scaleList(this.windStreaks);
     scaleList(this.caveClustersFar);
     scaleList(this.caveClustersMid);
+    scaleList(this.raindrops);
   };
 
   World.prototype.update = function (dt, speedFactor) {
@@ -394,6 +411,36 @@
     };
     scrollClusters(this.caveClustersFar, this.width);
     scrollClusters(this.caveClustersMid, this.width);
+
+    // Update animated slanted rain & periodic branching lightning bolts (used in Storm Kingdom)
+    for (i = 0; i < this.raindrops.length; i += 1) {
+      var rd = this.raindrops[i];
+      rd.x -= 160 * dt;
+      rd.y += rd.speed * dt;
+      if (rd.y > this.height + 28) {
+        rd.y = -28;
+        rd.x = rand(0, this.width + 180);
+      }
+      if (rd.x < -30) {
+        rd.x = this.width + rand(10, 120);
+      }
+    }
+
+    if (this.lightningFlash > 0) {
+      this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.8);
+    }
+    this.lightningTimer -= dt;
+    if (this.lightningTimer <= 0) {
+      this.lightningTimer = rand(3.2, 6.2);
+      this.lightningFlash = 0.72;
+      this.lightningBolt = this._buildLightningBolt();
+    }
+    if (this.lightningBolt) {
+      this.lightningBolt.life -= dt * 3.8;
+      if (this.lightningBolt.life <= 0) {
+        this.lightningBolt = null;
+      }
+    }
   };
 
   World.prototype.drawBackground = function (ctx, theme, quality) {
@@ -446,9 +493,11 @@
       this._drawCloud(ctx, this.cloudsFar[i], theme.cloudFar, 0.72);
     }
 
-    // 7. Far floating islands (or snow-dusted floating mountains in Windy Valley!)
+    // 7. Far floating islands / alpine mountains / dark fantasy castles
     for (i = 0; i < this.islandsFar.length; i += 1) {
-      if (theme.mountains) {
+      if (theme.castles) {
+        this._drawFloatingCastle(ctx, this.islandsFar[i], theme, 0.78);
+      } else if (theme.mountains) {
         this._drawFloatingMountain(ctx, this.islandsFar[i], theme, 0.78);
       } else {
         this._drawIsland(ctx, this.islandsFar[i], theme, 0.78);
@@ -462,15 +511,28 @@
     ctx.fillStyle = hazeGrad;
     ctx.fillRect(0, h * 0.45, w, h * 0.55);
 
+    // Subtle dramatic lightning flash & branching bolt across the Storm Kingdom sky
+    if (theme.stormy) {
+      if (this.lightningFlash > 0) {
+        ctx.fillStyle = 'rgba(196, 228, 255, ' + (this.lightningFlash * 0.24).toFixed(3) + ')';
+        ctx.fillRect(0, 0, w, h);
+      }
+      if (this.lightningBolt) {
+        this._drawLightningBolt(ctx, this.lightningBolt);
+      }
+    }
+
     // 9. Mid cloud layer
     var midLimit = Math.max(3, Math.round(this.cloudsMid.length * quality.cloudScale));
     for (i = 0; i < midLimit; i += 1) {
       this._drawCloud(ctx, this.cloudsMid[i], theme.cloudMid, 0.88);
     }
 
-    // 10. Hero mid floating islands (or alpine mountain ranges with long waterfalls in Windy Valley!)
+    // 10. Hero mid floating islands / alpine mountains / floating castles
     for (i = 0; i < this.islandsMid.length; i += 1) {
-      if (theme.mountains) {
+      if (theme.castles) {
+        this._drawFloatingCastle(ctx, this.islandsMid[i], theme, 0.96);
+      } else if (theme.mountains) {
         this._drawFloatingMountain(ctx, this.islandsMid[i], theme, 0.96);
       } else {
         this._drawIsland(ctx, this.islandsMid[i], theme, 1.0);
@@ -545,6 +607,24 @@
           ws.x + ws.len,
           wy
         );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Animated diagonal rain sheets for Level 4: Storm Kingdom
+    if (theme.stormy) {
+      var rainLimit = Math.max(25, Math.round(this.raindrops.length * quality.particleScale));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(196, 228, 255, 0.48)';
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = 'round';
+      for (i = 0; i < rainLimit; i += 1) {
+        var rd = this.raindrops[i];
+        ctx.globalAlpha = rd.alpha;
+        ctx.beginPath();
+        ctx.moveTo(rd.x, rd.y);
+        ctx.lineTo(rd.x - rd.len * 0.28, rd.y + rd.len);
         ctx.stroke();
       }
       ctx.restore();
@@ -1141,6 +1221,178 @@
 
       ctx.restore();
     }
+
+    ctx.restore();
+  };
+
+  World.prototype._buildLightningBolt = function () {
+    var startX = rand(this.width * 0.16, this.width * 0.84);
+    var segs = [];
+    var x = startX;
+    var y = 0;
+    var targetY = rand(this.height * 0.44, this.height * 0.68);
+    while (y < targetY) {
+      var nx = x + rand(-28, 28);
+      var ny = y + rand(28, 52);
+      segs.push({ x1: x, y1: y, x2: nx, y2: ny, main: true });
+      if (Math.random() < 0.34) {
+        var bx = nx + rand(-42, 42);
+        var by = ny + rand(22, 48);
+        segs.push({ x1: nx, y1: ny, x2: bx, y2: by, main: false });
+      }
+      x = nx;
+      y = ny;
+    }
+    return { segs: segs, life: 1 };
+  };
+
+  World.prototype._drawLightningBolt = function (ctx, bolt) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, bolt.life);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Wide electric blue glow
+    ctx.strokeStyle = 'rgba(130, 224, 255, 0.58)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    for (var i = 0; i < bolt.segs.length; i += 1) {
+      var s = bolt.segs[i];
+      if (!s.main) continue;
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+    }
+    ctx.stroke();
+
+    // Crisp bright white-cyan core
+    ctx.strokeStyle = '#f2fbff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (i = 0; i < bolt.segs.length; i += 1) {
+      var sb = bolt.segs[i];
+      ctx.moveTo(sb.x1, sb.y1);
+      ctx.lineTo(sb.x2, sb.y2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  World.prototype._drawFloatingCastle = function (ctx, isl, theme, opacity) {
+    var pal = theme.island;
+    var s = isl.scale;
+    var x = isl.x;
+    var y = isl.y + Math.sin(this.time * 0.72 + isl.bobPhase) * (isl.bobAmp * 0.75);
+    var w = isl.width * 1.08;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(x, y);
+
+    // 1. Jagged dark floating rock pedestal beneath the castle
+    var rockGrad = ctx.createLinearGradient(-w * 0.4, 0, w * 0.4, isl.rockDepth);
+    rockGrad.addColorStop(0, pal.rockLight);
+    rockGrad.addColorStop(0.55, pal.rockMid);
+    rockGrad.addColorStop(1, pal.rockDark);
+    ctx.fillStyle = rockGrad;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.42, isl.rockDepth * 0.36);
+    ctx.lineTo(-w * 0.18, isl.rockDepth * 0.74);
+    ctx.lineTo(0, isl.rockDepth * 1.04);
+    ctx.lineTo(w * 0.24, isl.rockDepth * 0.72);
+    ctx.lineTo(w * 0.44, isl.rockDepth * 0.34);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle cool moonlit left rim
+    ctx.strokeStyle = 'rgba(176, 222, 255, 0.38)';
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.42, isl.rockDepth * 0.36);
+    ctx.lineTo(-w * 0.18, isl.rockDepth * 0.74);
+    ctx.stroke();
+
+    // 2. Gothic floating castle silhouette & towers
+    ctx.fillStyle = '#252c4a';
+    // Central keep body
+    ctx.fillRect(-34 * s, -48 * s, 68 * s, 50 * s);
+    // Left turret
+    ctx.fillRect(-62 * s, -68 * s, 26 * s, 70 * s);
+    // Right turret
+    ctx.fillRect(36 * s, -62 * s, 26 * s, 64 * s);
+    // Tall central spire
+    ctx.fillRect(-14 * s, -92 * s, 28 * s, 50 * s);
+
+    // Pointed slate roofs
+    ctx.fillStyle = '#141930';
+    // Center roof spire
+    ctx.beginPath();
+    ctx.moveTo(-20 * s, -90 * s);
+    ctx.lineTo(0, -134 * s);
+    ctx.lineTo(20 * s, -90 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Left spire
+    ctx.beginPath();
+    ctx.moveTo(-66 * s, -66 * s);
+    ctx.lineTo(-49 * s, -102 * s);
+    ctx.lineTo(-32 * s, -66 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Right spire
+    ctx.beginPath();
+    ctx.moveTo(32 * s, -60 * s);
+    ctx.lineTo(49 * s, -94 * s);
+    ctx.lineTo(66 * s, -60 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle moonlit edge highlights on castle towers for crisp dark-fantasy depth
+    ctx.strokeStyle = 'rgba(164, 214, 255, 0.42)';
+    ctx.lineWidth = Math.max(1, 1.5 * s);
+    ctx.beginPath();
+    ctx.moveTo(-62 * s, 0);
+    ctx.lineTo(-62 * s, -68 * s);
+    ctx.lineTo(-49 * s, -102 * s);
+    ctx.moveTo(-14 * s, -48 * s);
+    ctx.lineTo(-14 * s, -92 * s);
+    ctx.lineTo(0, -134 * s);
+    ctx.stroke();
+
+    // Warm glowing amber Gothic windows (vivid figure-ground contrast!)
+    var flicker = 0.8 + 0.2 * Math.sin(this.time * 4.2 + isl.bobPhase);
+    ctx.fillStyle = 'rgba(255, 208, 102, ' + flicker.toFixed(2) + ')';
+    var wins = [
+      { wx: -53, wy: -54, ww: 8, wh: 13 },
+      { wx: 45, wy: -48, ww: 8, wh: 13 },
+      { wx: -5, wy: -78, ww: 10, wh: 15 },
+      { wx: -18, wy: -32, ww: 9, wh: 14 },
+      { wx: 9, wy: -32, ww: 9, wh: 14 }
+    ];
+    for (var i = 0; i < wins.length; i += 1) {
+      var wn = wins[i];
+      ctx.fillRect(wn.wx * s, wn.wy * s, wn.ww * s, wn.wh * s);
+    }
+
+    // Fluttering storm banner off central spire
+    var bWave = Math.sin(this.time * 6.5 + isl.bobPhase) * 4 * s;
+    ctx.strokeStyle = '#ff6b98';
+    ctx.lineWidth = Math.max(1.8, 3.2 * s);
+    ctx.beginPath();
+    ctx.moveTo(0, -130 * s);
+    ctx.quadraticCurveTo(14 * s, -132 * s + bWave, 26 * s, -126 * s - bWave * 0.5);
+    ctx.stroke();
+
+    // Dark mossy cliff ledge cap
+    ctx.fillStyle = pal.grassDark;
+    ctx.beginPath();
+    ctx.ellipse(0, 4 * s, w * 0.52, 11 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.grassMid;
+    ctx.beginPath();
+    ctx.ellipse(-w * 0.05, -2 * s, w * 0.44, 6 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   };

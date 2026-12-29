@@ -976,6 +976,19 @@ input {
   color: transparent;
 }
 
+.l4-intro-panel {
+  width: min(92vw, 430px);
+  border-color: rgba(150, 206, 255, 0.56);
+  box-shadow: var(--shadow-deep), 0 0 38px rgba(102, 168, 255, 0.25);
+}
+
+.storm-title {
+  background: linear-gradient(180deg, #f4fbff 0%, #9ed4ff 48%, #ffd875 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .intro-list {
   list-style: none;
   display: flex;
