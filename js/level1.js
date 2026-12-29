@@ -39,6 +39,45 @@
     { gapX: 380, type: 'platform', yRatio: 0.28, size: 1.0, moveAxis: 'x', moveSpeed: 1.12, moveRangeX: 78 }
   ];
 
+  // Level 3: Crystal Cave gradual difficulty blueprint.
+  // Begins with open crystal rocks/clouds, introduces narrow flying paths (crystal barriers),
+  // then adds rotating magical gates while keeping every gap strictly playable.
+  var LEVEL3_PATTERN = [
+    { gapX: 0, type: 'rock', yRatio: 0.34, size: 1.0, moveAxis: 'y', moveSpeed: 1.15, moveAmp: 24 },
+    { gapX: 350, type: 'barrier', yRatio: 0.56, gapRatio: 0.44, size: 1.0, moveAxis: 'none' },
+    { gapX: 390, type: 'gate', yRatio: 0.46, size: 1.0, rotSpeed: 0.78, armLen: 82, moveAxis: 'none' },
+    { gapX: 380, type: 'cloud', yRatio: 0.68, size: 1.0, moveAxis: 'y', moveSpeed: 1.28, moveAmp: 30 },
+    { gapX: 370, type: 'barrier', yRatio: 0.38, gapRatio: 0.40, size: 1.0, moveAxis: 'none' },
+    { gapX: 400, type: 'platform', yRatio: 0.62, size: 1.0, moveAxis: 'x', moveSpeed: 1.22, moveRangeX: 66 },
+    { gapX: 390, type: 'gate', yRatio: 0.52, size: 1.05, rotSpeed: -0.96, armLen: 88, moveAxis: 'none' },
+    { gapX: 390, type: 'island', yRatio: 0.28, size: 0.96, moveAxis: 'y', moveSpeed: 0.8, moveAmp: 20 },
+    { gapX: 380, type: 'barrier', yRatio: 0.60, gapRatio: 0.37, size: 1.0, moveAxis: 'none' },
+    { gapX: 400, type: 'gate', yRatio: 0.42, size: 1.02, rotSpeed: 1.14, armLen: 86, moveAxis: 'none' }
+  ];
+
+  // Exact geometry helpers for accurate rotating-gate & narrow-barrier collisions
+  function pointToSegmentDistSq(px, py, ax, ay, bx, by) {
+    var abx = bx - ax;
+    var aby = by - ay;
+    var apx = px - ax;
+    var apy = py - ay;
+    var lenSq = abx * abx + aby * aby;
+    var t = lenSq > 0.0001 ? Math.max(0, Math.min(1, (apx * abx + apy * aby) / lenSq)) : 0;
+    var cx = ax + abx * t;
+    var cy = ay + aby * t;
+    var dx = px - cx;
+    var dy = py - cy;
+    return dx * dx + dy * dy;
+  }
+
+  function circleRectIntersect(cx, cy, cr, rx, ry, rw, rh) {
+    var nearX = Math.max(rx, Math.min(cx, rx + rw));
+    var nearY = Math.max(ry, Math.min(cy, ry + rh));
+    var dx = cx - nearX;
+    var dy = cy - nearY;
+    return dx * dx + dy * dy <= cr * cr;
+  }
+
   // Special Wind Zones for Level 2: Windy Valley.
   // Balanced forces (~145-170 px/s) so players ALWAYS retain strong control (320 px/s base, 470 boost).
   var WIND_ZONE_STYLES = {
@@ -169,9 +208,9 @@
       starCount: 9,
       starPoints: 140,
       coinCount: 10,
-      scrollSpeed: 204,
-      gapMultiplier: 0.82,
-      pattern: LEVEL2_PATTERN,
+      scrollSpeed: 196,
+      gapMultiplier: 0.94,
+      pattern: LEVEL3_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L3
     }
   };
@@ -238,6 +277,11 @@
       x: x,
       y: baseY,
       yRatio: def.yRatio,
+      gapRatio: typeof def.gapRatio === 'number' ? def.gapRatio : 0.42,
+      rotSpeed: typeof def.rotSpeed === 'number' ? def.rotSpeed : 0.85,
+      rawArmLen: typeof def.armLen === 'number' ? def.armLen : 84,
+      armLen: (typeof def.armLen === 'number' ? def.armLen : 84) * baseScale,
+      angle: (id * 0.95) % (Math.PI * 2),
       size: def.size,
       scale: baseScale,
       moveAxis: moveAxis,
@@ -301,6 +345,24 @@
         { ox: 18 * s, oy: 0, r: 19 * s },
         { ox: 52 * s, oy: 0, r: 18 * s }
       ];
+    } else if (obs.type === 'barrier') {
+      var play = this._getPlayableSpan();
+      // Guarantee every narrow path gap remains strictly playable (>= 142px, scales gently with viewport)
+      var minPlayableGap = Math.max(142, 165 * this._getScale());
+      var gapH = Math.max(minPlayableGap, play.span * (obs.gapRatio || 0.42));
+      obs.width = 66 * s;
+      obs.height = play.span;
+      obs.gapH = gapH;
+      obs.gapTop = Math.max(play.top - 10, obs.baseY - gapH * 0.5);
+      obs.gapBottom = Math.min(play.bottom + 10, obs.baseY + gapH * 0.5);
+      obs.colliders = [];
+    } else if (obs.type === 'gate') {
+      obs.armLen = (obs.rawArmLen || 84) * s;
+      obs.bladeThick = 11 * s;
+      obs.hubR = 13 * s;
+      obs.width = obs.armLen * 2 + 24 * s;
+      obs.height = obs.armLen * 2 + 24 * s;
+      obs.colliders = [];
     } else {
       obs.width = 166 * s;
       obs.height = 106 * s;
@@ -572,10 +634,17 @@
     this.windZones = [];
   };
 
+  Level1SkyGarden.prototype.getDifficultyRamp = function () {
+    // Gradually ramps from 1.0 to 1.18 in Level 3 over 14,000px while staying strictly playable
+    if (this.levelNumber !== 3) return 1.0;
+    return 1 + Math.min(0.18, (this.distance / 14000) * 0.18);
+  };
+
   Level1SkyGarden.prototype.update = function (dt, speedFactor, carpetX) {
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
     var pattern = lc.pattern || LEVEL1_PATTERN;
-    var speed = this.baseScrollSpeed * (speedFactor || 1);
+    var ramp = this.getDifficultyRamp();
+    var speed = this.baseScrollSpeed * (speedFactor || 1) * ramp;
     this.time += dt;
     this.distance += speed * dt;
     var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
@@ -583,10 +652,13 @@
     var play = this._getPlayableSpan();
     var i, obs, st;
 
-    // 1. Update obstacles (Level 1 stays stationary vertically; Level 2 glides smoothly along predictable paths!)
+    // 1. Update obstacles (Level 1 stays stationary; L2 moves smoothly; L3 adds rotating gates & gradual ramp!)
     for (i = 0; i < this.obstacles.length; i += 1) {
       obs = this.obstacles[i];
       obs.baseX -= speed * dt;
+      if (obs.type === 'gate') {
+        obs.angle += (obs.rotSpeed || 0.85) * ramp * dt;
+      }
       this._applyObstacleMotion(obs);
       if (obs.hitFlash > 0) {
         obs.hitFlash = Math.max(0, obs.hitFlash - dt * 2.4);
@@ -741,6 +813,34 @@
       var obs = this.obstacles[i];
       if (obs.hit) continue;
       if (Math.abs(obs.x - cx) > obs.width * 0.65 + cr) continue;
+
+      if (obs.type === 'barrier') {
+        // Accurate AABB-vs-circle check against upper & lower crystal pillars
+        var halfW = obs.width * 0.44;
+        var rx = obs.x - halfW;
+        var rw = halfW * 2;
+        if (obs.gapTop > 0 && circleRectIntersect(cx, cy, cr, rx, 0, rw, obs.gapTop)) {
+          return obs;
+        }
+        if (obs.gapBottom < this.height && circleRectIntersect(cx, cy, cr, rx, obs.gapBottom, rw, this.height - obs.gapBottom)) {
+          return obs;
+        }
+        continue;
+      }
+
+      if (obs.type === 'gate') {
+        // Accurate hub check + segment-vs-circle check for each rotating crystal blade!
+        var hubDistSq = (obs.x - cx) * (obs.x - cx) + (obs.y - cy) * (obs.y - cy);
+        var hubMin = (obs.hubR || 13) + cr;
+        if (hubDistSq <= hubMin * hubMin) return obs;
+
+        var ax = Math.cos(obs.angle) * obs.armLen;
+        var ay = Math.sin(obs.angle) * obs.armLen;
+        var segDistSq = pointToSegmentDistSq(cx, cy, obs.x - ax, obs.y - ay, obs.x + ax, obs.y + ay);
+        var bladeMin = (obs.bladeThick || 11) + cr;
+        if (segDistSq <= bladeMin * bladeMin) return obs;
+        continue;
+      }
 
       for (var j = 0; j < obs.colliders.length; j += 1) {
         var col = obs.colliders[j];
@@ -944,6 +1044,10 @@
         else this._drawSkyRock(ctx, obs, time);
       } else if (obs.type === 'platform') {
         this._drawMovingPlatform(ctx, obs, time);
+      } else if (obs.type === 'barrier') {
+        this._drawCrystalBarrier(ctx, obs, time);
+      } else if (obs.type === 'gate') {
+        this._drawRotatingGate(ctx, obs, time);
       } else if (this.levelNumber === 3) {
         this._drawCrystalShelfObstacle(ctx, obs, time);
       } else if (this.levelNumber === 2) {
@@ -952,6 +1056,11 @@
         this._drawGardenIsland(ctx, obs, time);
       }
       ctx.restore();
+    }
+
+    // Draw approaching danger warning indicators along right edge for Level 3 gates & narrow barriers
+    if (this.levelNumber === 3) {
+      this._drawWarningIndicators(ctx, time);
     }
 
     // Draw golden collectible coins (Level 2)
@@ -2008,6 +2117,197 @@
     if (Math.sin(time * 4.5 + obs.seed) > 0.25) {
       ctx.fillStyle = '#ffffff';
       this._drawFourPointStar(ctx, -10 * s, -48 * s, 7 * s, time * 2);
+    }
+  };
+
+  Level1SkyGarden.prototype._drawCrystalBarrier = function (ctx, obs, time) {
+    // Drawn in local coords translated to (obs.x, obs.y)
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+    var halfW = obs.width * 0.44;
+    var topBottomLocal = obs.gapTop - obs.y;
+    var botTopLocal = obs.gapBottom - obs.y;
+    var topH = obs.gapTop;
+    var botH = this.height - obs.gapBottom;
+
+    // 1. Subtle glowing safe-corridor indicator through the narrow gap
+    var gapMidY = (topBottomLocal + botTopLocal) * 0.5;
+    var gapPulse = 0.25 + 0.14 * Math.sin(time * 4.2 + obs.seed);
+    var safeGrad = ctx.createLinearGradient(-halfW * 2, gapMidY, halfW * 2, gapMidY);
+    safeGrad.addColorStop(0, 'rgba(98, 232, 255, 0)');
+    safeGrad.addColorStop(0.5, 'rgba(98, 232, 255, ' + gapPulse.toFixed(3) + ')');
+    safeGrad.addColorStop(1, 'rgba(98, 232, 255, 0)');
+    ctx.fillStyle = safeGrad;
+    ctx.fillRect(-halfW * 1.4, topBottomLocal, halfW * 2.8, botTopLocal - topBottomLocal);
+
+    // 2. Upper obsidian-and-crystal stalactite barrier pillar
+    if (topH > 0) {
+      var uGrad = ctx.createLinearGradient(-halfW, 0, halfW, 0);
+      uGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
+      uGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
+      uGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      ctx.fillStyle = uGrad;
+      ctx.fillRect(-halfW, topBottomLocal - topH, halfW * 2, topH);
+
+      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#b47aff';
+      ctx.lineWidth = Math.max(1.6, 2.4 * s);
+      ctx.strokeRect(-halfW, topBottomLocal - topH, halfW * 2, topH);
+
+      // Glowing pink/blue crystal teeth framing the top edge of the narrow gap
+      this._drawMiniCrystal(ctx, -halfW * 0.55, topBottomLocal, 14 * s, 26 * s, Math.PI - 0.12, '#ff73c8', 'rgba(255,255,255,0.55)');
+      this._drawMiniCrystal(ctx, 0, topBottomLocal, 18 * s, 32 * s, Math.PI, '#62e8ff', 'rgba(255,255,255,0.55)');
+      this._drawMiniCrystal(ctx, halfW * 0.55, topBottomLocal, 14 * s, 24 * s, Math.PI + 0.12, '#b47aff', 'rgba(255,255,255,0.5)');
+    }
+
+    // 3. Lower obsidian-and-crystal stalagmite barrier pillar
+    if (botH > 0) {
+      var lGrad = ctx.createLinearGradient(-halfW, 0, halfW, 0);
+      lGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
+      lGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
+      lGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      ctx.fillStyle = lGrad;
+      ctx.fillRect(-halfW, botTopLocal, halfW * 2, botH);
+
+      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#62e8ff';
+      ctx.lineWidth = Math.max(1.6, 2.4 * s);
+      ctx.strokeRect(-halfW, botTopLocal, halfW * 2, botH);
+
+      this._drawMiniCrystal(ctx, -halfW * 0.55, botTopLocal, 14 * s, 24 * s, -0.1, '#b47aff', 'rgba(255,255,255,0.5)');
+      this._drawMiniCrystal(ctx, 0, botTopLocal, 18 * s, 32 * s, 0, '#ff73c8', 'rgba(255,255,255,0.55)');
+      this._drawMiniCrystal(ctx, halfW * 0.55, botTopLocal, 14 * s, 24 * s, 0.12, '#62e8ff', 'rgba(255,255,255,0.55)');
+    }
+
+    // Subtle chevron hint right inside the safe passage
+    ctx.strokeStyle = 'rgba(170, 250, 255, 0.72)';
+    ctx.lineWidth = Math.max(1.5, 2.2 * s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(6 * s, gapMidY - 8 * s);
+    ctx.lineTo(-4 * s, gapMidY);
+    ctx.lineTo(6 * s, gapMidY + 8 * s);
+    ctx.stroke();
+  };
+
+  Level1SkyGarden.prototype._drawRotatingGate = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+    var r = obs.armLen;
+
+    // Subtle dashed outer rotation path ring so players read the hazard envelope immediately
+    ctx.save();
+    ctx.strokeStyle = flash > 0 ? 'rgba(255, 118, 128, 0.6)' : 'rgba(180, 122, 255, 0.36)';
+    ctx.lineWidth = Math.max(1.4, 2.0 * s);
+    ctx.setLineDash([8 * s, 10 * s]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rotate the twin crystal blade gate smoothly at exact collision angle!
+    ctx.rotate(obs.angle);
+
+    // Glowing blade aura behind both opposing crystal arms
+    var bladeGrad = ctx.createLinearGradient(-r, 0, r, 0);
+    bladeGrad.addColorStop(0, flash > 0 ? '#ffd6de' : '#62e8ff');
+    bladeGrad.addColorStop(0.5, flash > 0 ? '#ff647d' : '#b47aff');
+    bladeGrad.addColorStop(1, flash > 0 ? '#ffd6de' : '#ff73c8');
+
+    ctx.strokeStyle = bladeGrad;
+    ctx.lineWidth = (obs.bladeThick || 11) * 1.9;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.28;
+    ctx.beginPath();
+    ctx.moveTo(-r, 0);
+    ctx.lineTo(r, 0);
+    ctx.stroke();
+
+    // Solid glowing rotating crystal bar
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = (obs.bladeThick || 11) * 1.45;
+    ctx.beginPath();
+    ctx.moveTo(-r, 0);
+    ctx.lineTo(r, 0);
+    ctx.stroke();
+
+    // Crisp bright inner core line
+    ctx.strokeStyle = '#fff5fe';
+    ctx.lineWidth = Math.max(2, 3.6 * s);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.96, 0);
+    ctx.lineTo(r * 0.96, 0);
+    ctx.stroke();
+
+    // Glowing crystal end caps on both blade tips
+    ctx.fillStyle = '#62e8ff';
+    this._drawFourPointStar(ctx, -r, 0, 14 * s, time * 2.5);
+    ctx.fillStyle = '#ff73c8';
+    this._drawFourPointStar(ctx, r, 0, 14 * s, -time * 2.5);
+
+    ctx.restore();
+
+    // Ornate central hub core
+    var hubR = obs.hubR || 13 * s;
+    ctx.fillStyle = flash > 0 ? '#ff7a92' : '#2a1d57';
+    ctx.beginPath();
+    ctx.arc(0, 0, hubR + 3 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd87a';
+    ctx.lineWidth = Math.max(1.8, 2.8 * s);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe8a8';
+    this._drawFourPointStar(ctx, 0, 0, 8 * s, time * 2);
+  };
+
+  Level1SkyGarden.prototype._drawWarningIndicators = function (ctx, time) {
+    for (var i = 0; i < this.obstacles.length; i += 1) {
+      var obs = this.obstacles[i];
+      if (obs.hit || (obs.type !== 'gate' && obs.type !== 'barrier')) continue;
+      if (obs.x < this.width - 28 || obs.x > this.width + 380) continue;
+
+      var pulse = 0.65 + 0.35 * Math.sin(time * 9 + obs.seed);
+      var wy = Math.max(92, Math.min(this.height - 64, obs.y));
+      var wx = this.width - 42;
+      var label = obs.type === 'gate' ? 'GATE' : 'PATH';
+      var accent = obs.type === 'gate' ? '#ff73c8' : '#62e8ff';
+
+      ctx.save();
+      ctx.translate(wx, wy);
+      ctx.globalAlpha = pulse;
+
+      // Soft pulsing danger pill
+      ctx.fillStyle = 'rgba(26, 14, 52, 0.84)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-24, -22, 48, 44, 12);
+      } else {
+        ctx.rect(-24, -22, 48, 44);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Warning triangle icon
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 3);
+      ctx.lineTo(-10, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#180d33';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', 0, 1);
+
+      ctx.fillStyle = '#fff5fe';
+      ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(label, 0, 16);
+
+      ctx.restore();
     }
   };
 
