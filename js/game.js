@@ -13,11 +13,14 @@
     }
 
     this.settings = cfg.loadSettings();
+    this.progress = cfg.loadProgress();
     this.sound = new G.SoundEngine();
     this.sound.setPreferences(this.settings.sound, this.settings.ambience);
 
     this.mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover' | 'complete'
     this.openModal = null; // null | 'instructions' | 'settings' | 'pause' | 'gameover' | 'complete'
+    this.selectedLevel = 1;
+    this.currentLevel = 1;
     this.viewWidth = global.innerWidth || 1280;
     this.viewHeight = global.innerHeight || 720;
 
@@ -28,9 +31,10 @@
     this.shakeTimer = 0;
     this.hitFlashTimer = 0;
     this.portalBannerTimer = null;
+    this.lockHintTimer = null;
 
     this.world = new G.World(this.viewWidth, this.viewHeight);
-    this.level = new G.Level1SkyGarden(this.viewWidth, this.viewHeight, { top: 68, right: 8, bottom: 18, left: 8 });
+    this.level = new G.Level1SkyGarden(this.viewWidth, this.viewHeight, { top: 68, right: 8, bottom: 18, left: 8 }, 1);
     this.carpet = new G.FlyingCarpet(this.viewWidth * 0.27, this.viewHeight * 0.52);
 
     // Track held keys by physical code/key so simultaneous WASD + Arrow presses never cancel out
@@ -60,6 +64,7 @@
 
     this._cacheElements();
     this._syncSettingsUI();
+    this._syncLevelSelectorUI();
     this._bindEvents();
     this._resize();
     this._updateSoundIcons();
@@ -79,7 +84,13 @@
 
   GameApp.prototype._cacheElements = function () {
     this.elMenu = document.getElementById('menu-overlay');
+    this.elBtnSelectL1 = document.getElementById('btn-select-l1');
+    this.elBtnSelectL2 = document.getElementById('btn-select-l2');
+    this.elIconL2Lock = document.getElementById('icon-l2-lock');
+    this.elL2ChipStatus = document.getElementById('l2-chip-status');
+    this.elLockHint = document.getElementById('lock-hint');
     this.elHud = document.getElementById('hud');
+    this.elLevelText = document.getElementById('hud-level-text');
     this.elLives = document.getElementById('hud-lives');
     this.elLivesPill = document.querySelector('.hud-lives-pill');
     this.elScore = document.getElementById('hud-score');
@@ -102,10 +113,16 @@
     this.elGoTime = document.getElementById('go-time');
 
     this.elModalComplete = document.getElementById('modal-complete');
+    this.elCompleteEyebrow = document.getElementById('complete-eyebrow');
+    this.elCompleteLead = document.getElementById('complete-lead');
     this.elWinScore = document.getElementById('win-score');
+    this.elWinBestBadge = document.getElementById('win-best-badge');
     this.elWinStars = document.getElementById('win-stars');
     this.elWinLives = document.getElementById('win-lives');
+    this.elWinBonus = document.getElementById('win-bonus');
     this.elWinTime = document.getElementById('win-time');
+    this.elWinUnlockNote = document.getElementById('win-unlock-note');
+    this.elBtnNextLevel = document.getElementById('btn-next-level');
 
     this.elTouchPad = document.getElementById('touch-pad');
     this.elTouchKnob = document.getElementById('touch-knob');
@@ -145,10 +162,25 @@
       }, 120);
     });
 
+    // Level selector buttons on main menu
+    this._onClick('btn-select-l1', function () {
+      self.sound.playClick();
+      self.selectLevel(1);
+    });
+    this._onClick('btn-select-l2', function () {
+      if (!self.progress.level2Unlocked) {
+        self.sound.playLocked();
+        self._showLockHint();
+        return;
+      }
+      self.sound.playClick();
+      self.selectLevel(2);
+    });
+
     // Main menu buttons
     this._onClick('btn-start', function () {
       self.sound.playStart();
-      self.startFlight();
+      self.startFlight(self.selectedLevel);
     });
     this._onClick('btn-instructions', function () {
       self.sound.playClick();
@@ -191,7 +223,7 @@
     // Game Over modal buttons
     this._onClick('btn-retry', function () {
       self.sound.playStart();
-      self.startFlight();
+      self.startFlight(self.currentLevel);
     });
     this._onClick('btn-gameover-menu', function () {
       self.sound.playClick();
@@ -199,9 +231,20 @@
     });
 
     // Level Complete modal buttons
+    this._onClick('btn-next-level', function () {
+      if (self.currentLevel === 1 && self.progress.level2Unlocked) {
+        self.sound.playStart();
+        self.selectedLevel = 2;
+        self._syncLevelSelectorUI();
+        self.startFlight(2);
+      } else {
+        self.sound.playClick();
+        self.returnToMenu();
+      }
+    });
     this._onClick('btn-play-again', function () {
       self.sound.playStart();
-      self.startFlight();
+      self.startFlight(self.currentLevel);
     });
     this._onClick('btn-complete-menu', function () {
       self.sound.playClick();
@@ -704,8 +747,85 @@
     }
   };
 
+  GameApp.prototype._syncLevelSelectorUI = function () {
+    var l2Unlocked = !!(this.progress && this.progress.level2Unlocked);
+    if (!l2Unlocked && this.selectedLevel === 2) {
+      this.selectedLevel = 1;
+    }
+    if (this.elBtnSelectL1) {
+      this.elBtnSelectL1.classList.toggle('active', this.selectedLevel === 1);
+      this.elBtnSelectL1.setAttribute('aria-pressed', String(this.selectedLevel === 1));
+    }
+    if (this.elBtnSelectL2) {
+      this.elBtnSelectL2.classList.toggle('locked', !l2Unlocked);
+      this.elBtnSelectL2.classList.toggle('active', l2Unlocked && this.selectedLevel === 2);
+      this.elBtnSelectL2.setAttribute('aria-pressed', String(l2Unlocked && this.selectedLevel === 2));
+      this.elBtnSelectL2.setAttribute('aria-disabled', String(!l2Unlocked));
+    }
+    if (this.elIconL2Lock) {
+      this.elIconL2Lock.classList.toggle('hidden', l2Unlocked);
+    }
+    if (this.elL2ChipStatus) {
+      this.elL2ChipStatus.textContent = l2Unlocked ? 'Mystic Twilight' : 'Locked';
+    }
+    if (this.elLockHint && l2Unlocked) {
+      this.elLockHint.classList.add('hidden');
+    }
+  };
+
+  GameApp.prototype.selectLevel = function (lvl) {
+    if (lvl === 2 && !this.progress.level2Unlocked) {
+      this._showLockHint();
+      return false;
+    }
+    this.selectedLevel = lvl === 2 ? 2 : 1;
+    if (this.elLockHint) this.elLockHint.classList.add('hidden');
+    this._syncLevelSelectorUI();
+    return true;
+  };
+
+  GameApp.prototype._showLockHint = function () {
+    if (this.elBtnSelectL2) {
+      this.elBtnSelectL2.classList.remove('shake');
+      void this.elBtnSelectL2.offsetWidth;
+      this.elBtnSelectL2.classList.add('shake');
+    }
+    if (this.elLockHint) {
+      this.elLockHint.classList.remove('hidden');
+      if (this.lockHintTimer) global.clearTimeout(this.lockHintTimer);
+      var self = this;
+      this.lockHintTimer = global.setTimeout(function () {
+        self.elLockHint.classList.add('hidden');
+      }, 3200);
+    }
+  };
+
+  GameApp.prototype._clearTimers = function () {
+    if (this.hintTimer) {
+      global.clearTimeout(this.hintTimer);
+      this.hintTimer = null;
+    }
+    if (this.portalBannerTimer) {
+      global.clearTimeout(this.portalBannerTimer);
+      this.portalBannerTimer = null;
+    }
+    if (this.lockHintTimer) {
+      global.clearTimeout(this.lockHintTimer);
+      this.lockHintTimer = null;
+    }
+  };
+
+  GameApp.prototype._getActiveThemeKey = function () {
+    // Use Mystic Twilight visuals cleanly during Level 2 without overwriting user Settings
+    if ((this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete') && this.currentLevel === 2) {
+      return 'twilight';
+    }
+    return this.settings.sky;
+  };
+
   GameApp.prototype.triggerLevelComplete = function () {
     this._clearInputs();
+    this._clearTimers();
     this.mode = 'complete';
     this.openModal = 'complete';
     this._hideAllModals();
@@ -715,15 +835,56 @@
     this.sound.playVictory();
     this._updateTouchVisibility();
 
-    if (this.elWinScore) this.elWinScore.textContent = String(this.score);
+    // Calculate Final Score = star points + remaining lives bonus
+    var lifeBonus = this.lives * 50;
+    var finalScore = this.score + lifeBonus;
+    this.score = finalScore;
+    if (this.elScore) this.elScore.textContent = String(finalScore);
+
+    // Update persistent progression: unlock Level 2 strictly upon completing Level 1!
+    var unlockedNow = false;
+    var isNewBest = false;
+    if (this.currentLevel === 1) {
+      unlockedNow = !this.progress.level2Unlocked;
+      this.progress.level1Completed = true;
+      this.progress.level2Unlocked = true;
+      if (finalScore > this.progress.bestScoreL1) {
+        this.progress.bestScoreL1 = finalScore;
+        isNewBest = true;
+      }
+    } else if (finalScore > this.progress.bestScoreL2) {
+      this.progress.bestScoreL2 = finalScore;
+      isNewBest = true;
+    }
+    cfg.saveProgress(this.progress);
+    this._syncLevelSelectorUI();
+
+    if (this.elCompleteEyebrow) {
+      this.elCompleteEyebrow.textContent = 'Level ' + this.currentLevel + ' \u2022 ' + this.level.levelName;
+    }
+    if (this.elCompleteLead) {
+      this.elCompleteLead.textContent =
+        'You gathered all ' + this.level.totalStars + ' glowing stars and soared through the Finish Portal!';
+    }
+    if (this.elWinScore) this.elWinScore.textContent = String(finalScore);
+    if (this.elWinBestBadge) this.elWinBestBadge.classList.toggle('hidden', !isNewBest);
     if (this.elWinStars) this.elWinStars.textContent = this.level.collectedStars + ' / ' + this.level.totalStars;
-    if (this.elWinLives) this.elWinLives.textContent = String(this.lives);
+    if (this.elWinLives) this.elWinLives.textContent = this.lives + ' / ' + this.maxLives;
+    if (this.elWinBonus) this.elWinBonus.textContent = '+' + lifeBonus;
     if (this.elWinTime) this.elWinTime.textContent = Math.round(this.elapsedTime) + 's';
+    if (this.elWinUnlockNote) {
+      this.elWinUnlockNote.classList.toggle('hidden', !(this.currentLevel === 1 && unlockedNow));
+    }
+    if (this.elBtnNextLevel) {
+      this.elBtnNextLevel.classList.toggle('hidden', this.currentLevel !== 1);
+      this.elBtnNextLevel.textContent = 'Next Level: Mystic Twilight';
+    }
     if (this.elModalComplete) this.elModalComplete.classList.remove('hidden');
   };
 
   GameApp.prototype.triggerGameOver = function () {
     this._clearInputs();
+    this._clearTimers();
     this.mode = 'gameover';
     this.openModal = 'gameover';
     this._hideAllModals();
@@ -738,8 +899,18 @@
     if (this.elModalGameOver) this.elModalGameOver.classList.remove('hidden');
   };
 
-  GameApp.prototype.startFlight = function () {
+  GameApp.prototype.startFlight = function (requestedLevel) {
+    var targetLevel = requestedLevel === 2 ? 2 : 1;
+    // Strictly enforce Level 2 unlock guard
+    if (targetLevel === 2 && !this.progress.level2Unlocked) {
+      this._showLockHint();
+      return false;
+    }
+
     this._clearInputs();
+    this._clearTimers();
+    this.currentLevel = targetLevel;
+    this.selectedLevel = targetLevel;
     this.mode = 'playing';
     this.openModal = null;
     this.lives = this.maxLives;
@@ -749,22 +920,29 @@
     this.hitFlashTimer = 0;
     if (this.elHitFlash) this.elHitFlash.classList.remove('active');
     if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
-    if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+    if (this.elLivesPill) this.elLivesPill.classList.remove('damage-pulse');
+    if (this.elScorePill) this.elScorePill.classList.remove('score-pulse');
+    if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
     this._updateLivesUI(false);
 
     var insets = this._getPlayableInsets();
-    this.level.reset(this.viewWidth, this.viewHeight, insets);
+    this.level.reset(this.viewWidth, this.viewHeight, insets, this.currentLevel);
+    if (this.elLevelText) {
+      this.elLevelText.textContent = this.currentLevel + ' \u2022 ' + this.level.levelName;
+    }
     this._updateScoreAndProgressUI(false);
+    this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
 
     if (!this.isTouchDevice && this.settings.touch !== 'on') {
+      this.elHint.innerHTML =
+        'Collect <strong>' + this.level.totalStars + ' Glowing Stars</strong> &bull; Dodge Obstacles &bull; Enter the <strong>Finish Portal</strong>';
       this.elHint.classList.remove('hidden');
-      if (this.hintTimer) global.clearTimeout(this.hintTimer);
       var self = this;
       this.hintTimer = global.setTimeout(function () {
         self.elHint.classList.add('hidden');
@@ -772,6 +950,7 @@
     } else {
       this.elHint.classList.add('hidden');
     }
+    return true;
   };
 
   GameApp.prototype.pauseFlight = function () {
@@ -797,6 +976,7 @@
 
   GameApp.prototype.returnToMenu = function () {
     this._clearInputs();
+    this._clearTimers();
     this.mode = 'menu';
     this.openModal = null;
     this.shakeTimer = 0;
@@ -807,6 +987,7 @@
     this.elHud.classList.add('hidden');
     this.elHint.classList.add('hidden');
     this.elMenu.classList.remove('hidden');
+    this._syncLevelSelectorUI();
     this.sound.setAmbienceActive(false);
     this._updateTouchVisibility();
   };
@@ -898,7 +1079,7 @@
     if (!isFinite(dt) || dt < 0) dt = 0.016;
     if (dt > 0.05) dt = 0.05;
 
-    var theme = cfg.SKY_THEMES[this.settings.sky] || cfg.SKY_THEMES.dawn;
+    var theme = cfg.SKY_THEMES[this._getActiveThemeKey()] || cfg.SKY_THEMES.garden;
     var carpetStyle = cfg.CARPET_STYLES[this.settings.carpet] || cfg.CARPET_STYLES.royal;
     var quality = cfg.QUALITY_PRESETS[this.settings.quality] || cfg.QUALITY_PRESETS.high;
 

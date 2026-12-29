@@ -40,6 +40,24 @@
         </h1>
         <p class="subtitle">Drift across sunlit clouds and ancient floating islands</p>
 
+        <!-- Level Selector (Level 2 unlocks after completing Level 1) -->
+        <div class="level-select" role="group" aria-label="Select Level">
+          <button id="btn-select-l1" type="button" class="level-chip active" aria-pressed="true">
+            <span class="level-chip-num">Level 1</span>
+            <span class="level-chip-name">Sky Garden</span>
+          </button>
+          <button id="btn-select-l2" type="button" class="level-chip locked" aria-pressed="false" aria-disabled="true">
+            <span class="level-chip-top">
+              <svg id="icon-l2-lock" class="lock-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-7-3a2 2 0 0 1 4 0v3h-4V7z" fill="currentColor"/>
+              </svg>
+              <span class="level-chip-num">Level 2</span>
+            </span>
+            <span id="l2-chip-status" class="level-chip-name">Locked</span>
+          </button>
+        </div>
+        <p id="lock-hint" class="lock-hint hidden" role="status">Complete Level 1 to unlock Level 2!</p>
+
         <nav class="menu-actions" aria-label="Game Navigation">
           <button id="btn-start" type="button" class="btn btn-primary">
             <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -72,7 +90,7 @@
       <div class="hud-left">
         <div class="hud-pill hud-level-pill">
           <span class="hud-label">Level</span>
-          <span class="hud-value">1 &bull; Sky Garden</span>
+          <span id="hud-level-text" class="hud-value">1 &bull; Sky Garden</span>
         </div>
         <div class="hud-pill hud-lives-pill" aria-label="Lives remaining">
           <span class="hud-label">Lives</span>
@@ -203,7 +221,7 @@
           </div>
         </div>
         <div class="modal-actions-stack">
-          <button id="btn-retry" type="button" class="btn btn-primary">Try Again</button>
+          <button id="btn-retry" type="button" class="btn btn-primary">Play Again</button>
           <button id="btn-gameover-menu" type="button" class="btn btn-secondary">Return to Title</button>
         </div>
       </div>
@@ -213,30 +231,43 @@
     <section id="modal-complete" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
       <div class="modal-backdrop"></div>
       <div class="modal-panel modal-compact">
-        <p class="eyebrow">Level 1 &bull; Sky Garden</p>
-        <h2 id="complete-title" class="modal-title complete-title">Level Complete!</h2>
-        <p class="modal-lead">You gathered all 5 glowing stars and soared through the Finish Portal!</p>
+        <p id="complete-eyebrow" class="eyebrow">Level 1 &bull; Sky Garden</p>
+        <h2 id="complete-title" class="modal-title complete-title">Level Completed!</h2>
+        <p id="complete-lead" class="modal-lead">You gathered all 5 glowing stars and soared through the Finish Portal!</p>
+
+        <div class="final-score-box">
+          <span class="stat-label">Final Score</span>
+          <span id="win-score" class="final-score-value">650</span>
+          <span id="win-best-badge" class="best-badge hidden">New Best!</span>
+        </div>
+
         <div class="stats-grid stats-grid-4">
-          <div class="stat-box">
-            <span class="stat-label">Score</span>
-            <span id="win-score" class="stat-value">500</span>
-          </div>
           <div class="stat-box">
             <span class="stat-label">Stars</span>
             <span id="win-stars" class="stat-value">5 / 5</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Lives</span>
-            <span id="win-lives" class="stat-value">3</span>
+            <span class="stat-label">Lives Left</span>
+            <span id="win-lives" class="stat-value">3 / 3</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Life Bonus</span>
+            <span id="win-bonus" class="stat-value">+150</span>
           </div>
           <div class="stat-box">
             <span class="stat-label">Time</span>
             <span id="win-time" class="stat-value">0s</span>
           </div>
         </div>
+
+        <div id="win-unlock-note" class="unlock-note hidden">
+          Level 2: Mystic Twilight Unlocked!
+        </div>
+
         <div class="modal-actions-stack">
-          <button id="btn-play-again" type="button" class="btn btn-primary">Play Again</button>
-          <button id="btn-complete-menu" type="button" class="btn btn-secondary">Return to Title</button>
+          <button id="btn-next-level" type="button" class="btn btn-primary">Next Level</button>
+          <button id="btn-play-again" type="button" class="btn btn-secondary">Play Again</button>
+          <button id="btn-complete-menu" type="button" class="btn btn-ghost">Return to Title</button>
         </div>
       </div>
     </section>

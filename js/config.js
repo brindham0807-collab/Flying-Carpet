@@ -3,6 +3,14 @@
   'use strict';
 
   var STORAGE_KEY = 'g0437_flying_carpet_settings_v1';
+  var PROGRESS_KEY = 'g0437_flying_carpet_progress_v1';
+
+  var DEFAULT_PROGRESS = {
+    level1Completed: false,
+    level2Unlocked: false,
+    bestScoreL1: 0,
+    bestScoreL2: 0
+  };
 
   var DEFAULT_SETTINGS = {
     sky: 'garden',
@@ -249,14 +257,55 @@
     }
   }
 
+  function sanitizeProgress(raw) {
+    var result = Object.assign({}, DEFAULT_PROGRESS);
+    if (!raw || typeof raw !== 'object') return result;
+    if (typeof raw.level1Completed === 'boolean') result.level1Completed = raw.level1Completed;
+    if (typeof raw.level2Unlocked === 'boolean') {
+      // Strictly ensure Level 2 can only be unlocked once Level 1 is completed
+      result.level2Unlocked = result.level1Completed && raw.level2Unlocked;
+    }
+    if (typeof raw.bestScoreL1 === 'number' && isFinite(raw.bestScoreL1)) {
+      result.bestScoreL1 = Math.max(0, Math.round(raw.bestScoreL1));
+    }
+    if (typeof raw.bestScoreL2 === 'number' && isFinite(raw.bestScoreL2)) {
+      result.bestScoreL2 = Math.max(0, Math.round(raw.bestScoreL2));
+    }
+    return result;
+  }
+
+  function loadProgress() {
+    try {
+      var stored = global.localStorage.getItem(PROGRESS_KEY);
+      if (stored) {
+        return sanitizeProgress(JSON.parse(stored));
+      }
+    } catch (_err) {
+      // Ignore storage errors
+    }
+    return Object.assign({}, DEFAULT_PROGRESS);
+  }
+
+  function saveProgress(progress) {
+    try {
+      global.localStorage.setItem(PROGRESS_KEY, JSON.stringify(sanitizeProgress(progress)));
+    } catch (_err) {
+      // Non-fatal
+    }
+  }
+
   global.G0437 = global.G0437 || {};
   global.G0437.config = {
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
+    DEFAULT_PROGRESS: DEFAULT_PROGRESS,
     SKY_THEMES: SKY_THEMES,
     CARPET_STYLES: CARPET_STYLES,
     QUALITY_PRESETS: QUALITY_PRESETS,
     sanitizeSettings: sanitizeSettings,
     loadSettings: loadSettings,
-    saveSettings: saveSettings
+    saveSettings: saveSettings,
+    sanitizeProgress: sanitizeProgress,
+    loadProgress: loadProgress,
+    saveProgress: saveProgress
   };
 })(window);

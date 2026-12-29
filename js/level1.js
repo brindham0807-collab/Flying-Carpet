@@ -22,21 +22,55 @@
     { gapX: 380, type: 'island', yRatio: 0.30, size: 1.0 }
   ];
 
-  // Safe corridor placements for the 5 glowing collectible stars
-  var STAR_BLUEPRINT = [
-    { offsetX: 0.65, yRatio: 0.68 },   // Opposite the first upper storm cloud
-    { offsetX: 1.25, yRatio: 0.30 },   // Above the second lower sky rock
-    { offsetX: 1.85, yRatio: 0.72 },   // Beneath the third upper island
-    { offsetX: 2.50, yRatio: 0.30 },   // Above the fourth lower cloud
-    { offsetX: 3.15, yRatio: 0.66 }    // Opposite the fifth upper sky rock
+  // Safe corridor placements for glowing collectible stars
+  var STAR_BLUEPRINT_L1 = [
+    { offsetX: 0.65, yRatio: 0.68 },
+    { offsetX: 1.25, yRatio: 0.30 },
+    { offsetX: 1.85, yRatio: 0.72 },
+    { offsetX: 2.50, yRatio: 0.30 },
+    { offsetX: 3.15, yRatio: 0.66 }
   ];
 
-  function Level1SkyGarden(width, height, insets) {
+  var STAR_BLUEPRINT_L2 = [
+    { offsetX: 0.65, yRatio: 0.28 },
+    { offsetX: 1.20, yRatio: 0.72 },
+    { offsetX: 1.75, yRatio: 0.26 },
+    { offsetX: 2.30, yRatio: 0.68 },
+    { offsetX: 2.85, yRatio: 0.32 },
+    { offsetX: 3.40, yRatio: 0.70 },
+    { offsetX: 3.95, yRatio: 0.44 }
+  ];
+
+  var LEVEL_CONFIGS = {
+    1: {
+      number: 1,
+      name: 'Sky Garden',
+      theme: 'garden',
+      starCount: 5,
+      starPoints: 100,
+      scrollSpeed: 148,
+      starBlueprint: STAR_BLUEPRINT_L1
+    },
+    2: {
+      number: 2,
+      name: 'Mystic Twilight',
+      theme: 'twilight',
+      starCount: 7,
+      starPoints: 120,
+      scrollSpeed: 178,
+      starBlueprint: STAR_BLUEPRINT_L2
+    }
+  };
+
+  function Level1SkyGarden(width, height, insets, levelNumber) {
     this.width = Math.max(320, width || 1280);
     this.height = Math.max(240, height || 720);
     this.insets = insets || { top: 68, right: 8, bottom: 18, left: 8 };
-    this.totalStars = STAR_COUNT;
-    this.starPoints = STAR_POINTS;
+    this.levelNumber = levelNumber === 2 ? 2 : 1;
+    var lc = LEVEL_CONFIGS[this.levelNumber];
+    this.levelName = lc.name;
+    this.totalStars = lc.starCount;
+    this.starPoints = lc.starPoints;
     this.obstacles = [];
     this.stars = [];
     this.starBursts = [];
@@ -48,8 +82,8 @@
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.distance = 0;
-    this.baseScrollSpeed = 148;
-    this.reset(this.width, this.height, this.insets);
+    this.baseScrollSpeed = lc.scrollSpeed;
+    this.reset(this.width, this.height, this.insets, this.levelNumber);
   }
 
   Level1SkyGarden.prototype._getScale = function () {
@@ -119,13 +153,15 @@
 
   Level1SkyGarden.prototype._buildStars = function () {
     this.stars = [];
+    var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
+    var bpList = lc.starBlueprint;
     var play = this._getPlayableSpan();
     var s = this._getScale();
     var firstX = Math.max(this.width * 0.84, 520);
     var spacing = this.width < 640 ? 290 : 410;
 
-    for (var i = 0; i < STAR_COUNT; i += 1) {
-      var bp = STAR_BLUEPRINT[i];
+    for (var i = 0; i < lc.starCount; i += 1) {
+      var bp = bpList[i % bpList.length];
       this.stars.push({
         id: i + 1,
         x: firstX + i * spacing,
@@ -139,23 +175,32 @@
     }
   };
 
-  Level1SkyGarden.prototype.reset = function (width, height, insets) {
+  Level1SkyGarden.prototype.reset = function (width, height, insets, levelNumber) {
     this.width = Math.max(320, width || this.width);
     this.height = Math.max(240, height || this.height);
     if (insets) this.insets = insets;
+    if (levelNumber === 1 || levelNumber === 2) {
+      this.levelNumber = levelNumber;
+    }
+    var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
+    this.levelName = lc.name;
+    this.totalStars = lc.starCount;
+    this.starPoints = lc.starPoints;
+    this.baseScrollSpeed = lc.scrollSpeed;
+
     this.obstacles = [];
     this.starBursts = [];
     this.floatingTexts = [];
     this.portal = null;
     this.portalOpened = false;
     this.nextId = 1;
-    this.patternIndex = 0;
+    this.patternIndex = this.levelNumber === 2 ? 3 : 0;
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.distance = 0;
 
     var spawnX = Math.max(this.width * 0.96, this.width + 80);
-    var spacingMul = this.width < 640 ? 0.88 : 1.04;
+    var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (this.levelNumber === 2 ? 0.9 : 1.0);
     for (var i = 0; i < 6; i += 1) {
       var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
       this.patternIndex += 1;
@@ -218,7 +263,7 @@
 
     // Clear any obstacle near the portal zone so the player has a joyful unobstructed finish!
     for (var i = this.obstacles.length - 1; i >= 0; i -= 1) {
-      if (this.obstacles[i].x > this.width * 0.55) {
+      if (this.obstacles[i].x > this.width * 0.48) {
         this.obstacles.splice(i, 1);
       }
     }
