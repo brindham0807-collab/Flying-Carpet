@@ -145,6 +145,23 @@
     { yRatio: 0.36 }
   ];
 
+  // Collectible Crystals for Level 3: Crystal Cave (3 distinct tiers & point values)
+  var CRYSTAL_BONUS_POINTS = 300;
+  var COLLECTIBLE_CRYSTAL_STYLES = {
+    blue: { label: 'Blue Crystal', points: 100, core: '#62e8ff', light: '#e0fdff', dark: '#1a6899', glow: 'rgba(98, 232, 255, 0.75)', text: '#a8f8ff' },
+    purple: { label: 'Purple Crystal', points: 150, core: '#b47aff', light: '#f2e0ff', dark: '#54229e', glow: 'rgba(180, 122, 255, 0.75)', text: '#e2c4ff' },
+    gold: { label: 'Golden Crystal', points: 250, core: '#ffd84d', light: '#fff9d6', dark: '#b87612', glow: 'rgba(255, 216, 77, 0.85)', text: '#fff1a6' }
+  };
+
+  var CRYSTAL_BLUEPRINT_L3 = [
+    { kind: 'blue', yRatio: 0.36 },
+    { kind: 'purple', yRatio: 0.64 },
+    { kind: 'gold', yRatio: 0.28 },
+    { kind: 'blue', yRatio: 0.70 },
+    { kind: 'purple', yRatio: 0.42 },
+    { kind: 'gold', yRatio: 0.56 }
+  ];
+
   // Safe corridor placements for glowing collectible stars
   var STAR_BLUEPRINT_L1 = [
     { offsetX: 0.65, yRatio: 0.68 },
@@ -208,6 +225,7 @@
       starCount: 9,
       starPoints: 140,
       coinCount: 10,
+      crystalCount: CRYSTAL_BLUEPRINT_L3.length,
       scrollSpeed: 196,
       gapMultiplier: 0.94,
       pattern: LEVEL3_PATTERN,
@@ -227,10 +245,15 @@
     this.totalCoins = lc.coinCount || 0;
     this.coinPoints = COIN_POINTS;
     this.coinEnergyRestore = COIN_ENERGY_RESTORE;
+    this.totalCrystals = lc.crystalCount || 0;
+    this.crystalBonusPoints = CRYSTAL_BONUS_POINTS;
     this.obstacles = [];
     this.windZones = [];
     this.stars = [];
     this.coins = [];
+    this.crystals = [];
+    this.collectedCrystalIds = {};
+    this.crystalBonusAwarded = false;
     this.starBursts = [];
     this.floatingTexts = [];
     this.portal = null;
@@ -240,6 +263,7 @@
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.collectedCoins = 0;
+    this.collectedCrystals = 0;
     this.distance = 0;
     this.time = 0;
     this.baseScrollSpeed = lc.scrollSpeed;
@@ -489,6 +513,37 @@
     }
   };
 
+  Level1SkyGarden.prototype._buildCrystals = function () {
+    this.crystals = [];
+    this.collectedCrystalIds = {};
+    this.collectedCrystals = 0;
+    this.crystalBonusAwarded = false;
+    var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
+    var count = lc.crystalCount || 0;
+    if (count <= 0) return;
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.78, 500);
+    var spacing = this.width < 640 ? 295 : 420;
+
+    for (var i = 0; i < count; i += 1) {
+      var bp = CRYSTAL_BLUEPRINT_L3[i % CRYSTAL_BLUEPRINT_L3.length];
+      var style = COLLECTIBLE_CRYSTAL_STYLES[bp.kind];
+      this.crystals.push({
+        id: i + 1,
+        kind: bp.kind,
+        points: style.points,
+        x: firstX + i * spacing,
+        y: play.top + play.span * bp.yRatio,
+        yRatio: bp.yRatio,
+        r: 24 * s,
+        scale: s,
+        collected: false,
+        phase: i * 1.25
+      });
+    }
+  };
+
   Level1SkyGarden.prototype._buildStars = function () {
     this.stars = [];
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
@@ -525,6 +580,7 @@
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
     this.totalCoins = lc.coinCount || 0;
+    this.totalCrystals = lc.crystalCount || 0;
     this.baseScrollSpeed = lc.scrollSpeed;
 
     this.obstacles = [];
@@ -537,6 +593,9 @@
     this.avoidedCount = 0;
     this.collectedStars = 0;
     this.collectedCoins = 0;
+    this.collectedCrystals = 0;
+    this.collectedCrystalIds = {};
+    this.crystalBonusAwarded = false;
     this.distance = 0;
     this.time = 0;
 
@@ -552,6 +611,7 @@
 
     this._buildStars();
     this._buildCoins();
+    this._buildCrystals();
     this._buildWindZones();
   };
 
@@ -590,6 +650,14 @@
       cn.y = play.top + play.span * cn.yRatio;
       cn.scale = s;
       cn.r = 20 * s;
+    }
+
+    for (i = 0; i < this.crystals.length; i += 1) {
+      var cr = this.crystals[i];
+      cr.x *= sx;
+      cr.y = play.top + play.span * cr.yRatio;
+      cr.scale = s;
+      cr.r = 24 * s;
     }
 
     if (this.portal) {
@@ -764,6 +832,24 @@
       }
     }
 
+    // 3c. Update Level 3 collectible crystals (missed crystals loop ahead cleanly)
+    var rightmostCrystalX = this.width + 70;
+    for (i = 0; i < this.crystals.length; i += 1) {
+      if (!this.crystals[i].collected && this.crystals[i].x > rightmostCrystalX) {
+        rightmostCrystalX = this.crystals[i].x;
+      }
+    }
+    for (i = 0; i < this.crystals.length; i += 1) {
+      var cr = this.crystals[i];
+      if (cr.collected) continue;
+      cr.x -= speed * dt;
+      if (cr.x < -64) {
+        cr.x = Math.max(this.width + 150, rightmostCrystalX + 380);
+        cr.y = play.top + play.span * cr.yRatio;
+        rightmostCrystalX = cr.x;
+      }
+    }
+
     // 3. Update Finish Portal once all 5 stars are collected
     if (this.portal && !this.portal.entered) {
       this.portal.pulse += dt * 3.2;
@@ -888,6 +974,84 @@
     }
 
     return collectedNow;
+  };
+
+  Level1SkyGarden.prototype.checkCrystalCollection = function (carpetHitbox, time) {
+    if (!carpetHitbox || this.crystals.length === 0) return { items: [], bonusAwarded: false };
+    var items = [];
+    var bonusAwarded = false;
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.crystals.length; i += 1) {
+      var crystal = this.crystals[i];
+      // Strict duplicate protection using both flag and unique ID map
+      if (crystal.collected || this.collectedCrystalIds[crystal.id]) continue;
+      var bobY = crystal.y + Math.sin((time || 0) * 3.4 + crystal.phase) * 6 * crystal.scale;
+      var dx = crystal.x - cx;
+      var dy = bobY - cy;
+      var pickR = crystal.r + cr + 10;
+      if (dx * dx + dy * dy <= pickR * pickR) {
+        crystal.collected = true;
+        this.collectedCrystalIds[crystal.id] = true;
+        this.collectedCrystals = Object.keys(this.collectedCrystalIds).length;
+        var style = COLLECTIBLE_CRYSTAL_STYLES[crystal.kind] || COLLECTIBLE_CRYSTAL_STYLES.blue;
+        this._spawnCrystalBurst(crystal.x, bobY, crystal.scale, style);
+        this.floatingTexts.push({
+          x: crystal.x,
+          y: bobY - 12,
+          text: '+' + crystal.points,
+          life: 1,
+          color: style.text
+        });
+        items.push(crystal);
+      }
+    }
+
+    // Trigger all-crystals bonus strictly once per run
+    if (this.totalCrystals > 0 && this.collectedCrystals >= this.totalCrystals && !this.crystalBonusAwarded) {
+      this.crystalBonusAwarded = true;
+      bonusAwarded = true;
+      this.floatingTexts.push({
+        x: cx,
+        y: Math.max(84, cy - 38),
+        text: '+' + this.crystalBonusPoints + ' BONUS!',
+        life: 1.25,
+        color: '#fff2a6'
+      });
+    }
+
+    return { items: items, bonusAwarded: bonusAwarded };
+  };
+
+  Level1SkyGarden.prototype._spawnCrystalBurst = function (x, y, scale, style) {
+    var s = scale || 1;
+    var shards = [];
+    var colors = [style.light, style.core, '#ffffff', style.core];
+    for (var i = 0; i < 16; i += 1) {
+      var angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.2;
+      var spd = (80 + Math.random() * 155) * s;
+      shards.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: (4.2 + Math.random() * 3.8) * s,
+        color: colors[i % colors.length],
+        spin: Math.random() * Math.PI * 2
+      });
+    }
+    this.starBursts.push({
+      x: x,
+      y: y,
+      scale: s * 1.15,
+      ringR: 12 * s,
+      life: 1,
+      decay: 1.45,
+      color: style.core,
+      shards: shards
+    });
   };
 
   Level1SkyGarden.prototype.checkCoinCollection = function (carpetHitbox, time) {
@@ -1063,7 +1227,14 @@
       this._drawWarningIndicators(ctx, time);
     }
 
-    // Draw golden collectible coins (Level 2)
+    // Draw collectible crystals (Level 3: blue, purple & golden)
+    for (i = 0; i < this.crystals.length; i += 1) {
+      var crItem = this.crystals[i];
+      if (crItem.collected || crItem.x < -80 || crItem.x > this.width + 80) continue;
+      this._drawCollectibleCrystal(ctx, crItem, time);
+    }
+
+    // Draw golden collectible coins (Level 2 & 3)
     for (i = 0; i < this.coins.length; i += 1) {
       var cn = this.coins[i];
       if (cn.collected || cn.x < -64 || cn.x > this.width + 64) continue;
@@ -1091,11 +1262,20 @@
       var b = this.starBursts[i];
       ctx.save();
       ctx.globalAlpha = Math.max(0, b.life);
-      ctx.strokeStyle = '#ffe582';
+      ctx.strokeStyle = b.color || '#ffe582';
       ctx.lineWidth = Math.max(1.5, 4.5 * b.life * b.scale);
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.ringR, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Secondary luminous inner echo ring on crystal bursts
+      if (b.color) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = Math.max(1, 2.2 * b.life * b.scale);
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.ringR * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       for (var p = 0; p < b.shards.length; p += 1) {
         var sh = b.shards[p];
@@ -1185,6 +1365,86 @@
       ctx.fillStyle = '#ffffff';
       this._drawFourPointStar(ctx, 8 * s, -10 * s, 4.5 * s, time * 3);
     }
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawCollectibleCrystal = function (ctx, cr, time) {
+    var style = COLLECTIBLE_CRYSTAL_STYLES[cr.kind] || COLLECTIBLE_CRYSTAL_STYLES.blue;
+    var s = cr.scale;
+    var bobY = cr.y + Math.sin(time * 3.4 + cr.phase) * 6 * s;
+    var pulse = 0.9 + 0.1 * Math.sin(time * 5.2 + cr.phase);
+
+    ctx.save();
+    ctx.translate(cr.x, bobY);
+
+    // Radiant colored outer aura halo
+    var haloR = (cr.kind === 'gold' ? 54 : 46) * s * pulse;
+    var halo = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, haloR);
+    halo.addColorStop(0, style.glow);
+    halo.addColorStop(0.55, cr.kind === 'gold' ? 'rgba(255, 216, 77, 0.26)' : cr.kind === 'purple' ? 'rgba(180, 122, 255, 0.26)' : 'rgba(98, 232, 255, 0.26)');
+    halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft rotating crystal light rays (extra radiant on golden rare crystals)
+    ctx.save();
+    ctx.rotate(time * 0.9 + cr.phase);
+    ctx.strokeStyle = style.light;
+    ctx.globalAlpha = cr.kind === 'gold' ? 0.65 : 0.42;
+    ctx.lineWidth = Math.max(1.2, 2.0 * s);
+    ctx.lineCap = 'round';
+    var rayCount = cr.kind === 'gold' ? 6 : 4;
+    for (var r = 0; r < rayCount; r += 1) {
+      ctx.rotate((Math.PI * 2) / rayCount);
+      ctx.beginPath();
+      ctx.moveTo(0, -24 * s * pulse);
+      ctx.lineTo(0, -32 * s * pulse);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Faceted tall crystal gem body
+    var w = 13 * s * pulse;
+    var hTop = 23 * s * pulse;
+    var hBot = 19 * s * pulse;
+    ctx.beginPath();
+    ctx.moveTo(0, -hTop);
+    ctx.lineTo(w, -3 * s);
+    ctx.lineTo(w * 0.72, 6 * s);
+    ctx.lineTo(0, hBot);
+    ctx.lineTo(-w * 0.72, 6 * s);
+    ctx.lineTo(-w, -3 * s);
+    ctx.closePath();
+
+    var cg = ctx.createLinearGradient(-w, -hTop, w, hBot);
+    cg.addColorStop(0, style.light);
+    cg.addColorStop(0.45, style.core);
+    cg.addColorStop(1, style.dark);
+    ctx.fillStyle = cg;
+    ctx.fill();
+
+    // Bright specular left facet
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.46)';
+    ctx.beginPath();
+    ctx.moveTo(0, -hTop);
+    ctx.lineTo(-w, -3 * s);
+    ctx.lineTo(-w * 0.15, 2 * s);
+    ctx.lineTo(0, -hTop * 0.25);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = style.light;
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Tiny orbiting sparkle star
+    var oa = time * 3.0 + cr.phase;
+    ctx.fillStyle = '#ffffff';
+    this._drawFourPointStar(ctx, Math.cos(oa) * 20 * s, Math.sin(oa) * 14 * s, 4.8 * s, time * 2);
 
     ctx.restore();
   };

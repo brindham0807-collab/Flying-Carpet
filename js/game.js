@@ -104,6 +104,8 @@
     this.elProgressFill = document.getElementById('hud-progress-fill');
     this.elCoinsPill = document.getElementById('hud-coins-pill');
     this.elCoins = document.getElementById('hud-coins');
+    this.elCrystalsPill = document.getElementById('hud-crystals-pill');
+    this.elCrystals = document.getElementById('hud-crystals');
     this.elEnergyPill = document.getElementById('hud-energy');
     this.elEnergyFill = document.getElementById('hud-energy-fill');
     this.elEnergyPct = document.getElementById('hud-energy-pct');
@@ -135,6 +137,8 @@
     this.elWinStars = document.getElementById('win-stars');
     this.elWinCoinsBox = document.getElementById('win-coins-box');
     this.elWinCoins = document.getElementById('win-coins');
+    this.elWinCrystalsBox = document.getElementById('win-crystals-box');
+    this.elWinCrystals = document.getElementById('win-crystals');
     this.elWinLives = document.getElementById('win-lives');
     this.elWinBonus = document.getElementById('win-bonus');
     this.elWinTime = document.getElementById('win-time');
@@ -798,6 +802,60 @@
     }
   };
 
+  GameApp.prototype.handleCrystalsCollected = function (result) {
+    if (!result || !result.items || result.items.length === 0) return;
+    var gained = 0;
+    var lastKind = 'blue';
+    for (var i = 0; i < result.items.length; i += 1) {
+      gained += result.items[i].points;
+      lastKind = result.items[i].kind;
+    }
+    this.score += gained;
+    this.sound.playCrystal(lastKind);
+
+    if (result.bonusAwarded) {
+      this.score += this.level.crystalBonusPoints;
+      this.carpet.addEnergy(this.carpet.maxEnergy);
+      this.sound.playCrystalBonus();
+      this._updateEnergyUI();
+      if (this.elPortalBanner && !this.level.portalOpened) {
+        this.elPortalBanner.innerHTML = 'All ' + this.level.totalCrystals + ' Crystals Collected! <strong>+' + this.level.crystalBonusPoints + ' Bonus</strong> &amp; Full Energy!';
+        this.elPortalBanner.classList.remove('hidden');
+        if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+        var self = this;
+        this.portalBannerTimer = global.setTimeout(function () {
+          self.elPortalBanner.classList.add('hidden');
+        }, 4200);
+      }
+    }
+
+    this._updateCrystalsUI(true);
+    this._updateScoreAndProgressUI(false);
+    if (this.elScorePill) {
+      this.elScorePill.classList.remove('score-pulse');
+      void this.elScorePill.offsetWidth;
+      this.elScorePill.classList.add('score-pulse');
+    }
+  };
+
+  GameApp.prototype._updateCrystalsUI = function (pulse) {
+    if (!this.elCrystalsPill || !this.elCrystals) return;
+    if (this.level.totalCrystals <= 0) {
+      this.elCrystalsPill.classList.add('hidden');
+      return;
+    }
+    this.elCrystalsPill.classList.remove('hidden');
+    var col = this.level.collectedCrystals;
+    var tot = this.level.totalCrystals;
+    this.elCrystals.textContent = col + ' / ' + tot;
+    this.elCrystalsPill.classList.toggle('crystal-complete', col >= tot);
+    if (pulse) {
+      this.elCrystalsPill.classList.remove('crystal-pulse');
+      void this.elCrystalsPill.offsetWidth;
+      this.elCrystalsPill.classList.add('crystal-pulse');
+    }
+  };
+
   GameApp.prototype.handleCoinsCollected = function (coins) {
     if (!coins || coins.length === 0) return;
     this.score += coins.length * this.level.coinPoints;
@@ -1100,6 +1158,12 @@
     if (this.elWinCoins) {
       this.elWinCoins.textContent = this.level.collectedCoins + ' / ' + this.level.totalCoins;
     }
+    if (this.elWinCrystalsBox) {
+      this.elWinCrystalsBox.classList.toggle('hidden', this.level.totalCrystals <= 0);
+    }
+    if (this.elWinCrystals) {
+      this.elWinCrystals.textContent = this.level.collectedCrystals + ' / ' + this.level.totalCrystals;
+    }
     if (this.elWinLives) this.elWinLives.textContent = this.lives + ' / ' + this.maxLives;
     if (this.elWinBonus) this.elWinBonus.textContent = '+' + lifeBonus;
     if (this.elWinTime) this.elWinTime.textContent = Math.round(this.elapsedTime) + 's';
@@ -1166,6 +1230,7 @@
     if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
     if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2);
     if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel < 2);
+    if (this.elCrystalsPill) this.elCrystalsPill.classList.toggle('hidden', this.currentLevel !== 3);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -1178,6 +1243,7 @@
     }
     this._updateScoreAndProgressUI(false);
     this._updateCoinsUI(false);
+    this._updateCrystalsUI(false);
     this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this._updateEnergyUI();
@@ -1410,9 +1476,13 @@
         this.activeWind
       );
 
-      // Star & coin collection + Finish Portal checks
+      // Star, coin & crystal collection + Finish Portal checks
       if (this.mode === 'playing') {
         var hitbox = this.carpet.getHitbox();
+        var pickedCrystals = this.level.checkCrystalCollection(hitbox, this.world.time);
+        if (pickedCrystals.items.length > 0) {
+          this.handleCrystalsCollected(pickedCrystals);
+        }
         var pickedCoins = this.level.checkCoinCollection(hitbox, this.world.time);
         if (pickedCoins.length > 0) {
           this.handleCoinsCollected(pickedCoins);

@@ -593,8 +593,30 @@ input {
   box-shadow: 0 0 8px rgba(255, 212, 71, 0.7);
 }
 
-.hud-coins-pill.coin-pulse {
+.hud-coins-pill.coin-pulse,
+.hud-crystals-pill.crystal-pulse {
   animation: scorePop 0.28s ease;
+}
+
+.hud-crystals-pill {
+  gap: 6px;
+  border-color: rgba(180, 122, 255, 0.45);
+}
+
+.crystal-hud-icon {
+  width: 14px;
+  height: 14px;
+  color: #b47aff;
+  filter: drop-shadow(0 0 6px rgba(98, 232, 255, 0.78));
+}
+
+.hud-crystals-pill.crystal-complete {
+  border-color: rgba(255, 216, 77, 0.9);
+  box-shadow: 0 0 16px rgba(255, 216, 77, 0.45);
+}
+
+.hud-crystals-pill.crystal-complete .crystal-hud-icon {
+  color: #ffd84d;
 }
 
 .hud-energy-pill {

@@ -343,6 +343,51 @@
     }
   };
 
+  SoundEngine.prototype.playCrystal = function (crystalType) {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var freqMap = {
+      blue: [659.25, 987.77, 1318.51],
+      purple: [783.99, 1174.66, 1567.98],
+      gold: [880.0, 1318.51, 1760.0]
+    };
+    var notes = freqMap[crystalType] || freqMap.blue;
+    for (var i = 0; i < notes.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.04;
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(notes[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.13 - i * 0.02, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    }
+  };
+
+  SoundEngine.prototype.playCrystalBonus = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    for (var i = 0; i < notes.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.055;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.13, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.7);
+    }
+  };
+
   SoundEngine.prototype.dispose = function () {
     if (this.chordTimer) {
       global.clearInterval(this.chordTimer);

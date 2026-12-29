@@ -124,6 +124,12 @@
           <span class="coin-dot" aria-hidden="true"></span>
           <span id="hud-coins" class="hud-value">0 / 8</span>
         </div>
+        <div id="hud-crystals-pill" class="hud-pill hud-crystals-pill hidden" aria-label="Crystals collected">
+          <svg class="crystal-hud-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2L19 10L12 22L5 10Z" fill="currentColor"/>
+          </svg>
+          <span id="hud-crystals" class="hud-value">0 / 6</span>
+        </div>
         <div id="hud-energy" class="hud-pill hud-energy-pill" aria-label="Boost energy">
           <span class="hud-label">Energy</span>
           <span class="energy-track" aria-hidden="true">
@@ -287,6 +293,10 @@
             <span class="stat-label">Coins</span>
             <span id="win-coins" class="stat-value">0 / 8</span>
           </div>
+          <div id="win-crystals-box" class="stat-box hidden">
+            <span class="stat-label">Crystals</span>
+            <span id="win-crystals" class="stat-value">0 / 6</span>
+          </div>
           <div class="stat-box">
             <span class="stat-label">Lives Left</span>
             <span id="win-lives" class="stat-value">3 / 3</span>
@@ -349,7 +359,7 @@
         <ul class="intro-list">
           <li><strong>Same Controls:</strong> Fly with <kbd>Arrow Keys / WASD</kbd>, <kbd>Touch Pad</kbd>, or drag &mdash; hold <kbd>Space</kbd> to Boost (uses Energy).</li>
           <li><strong>Gates &amp; Narrow Paths:</strong> Watch right-edge <strong>warning signs</strong>, thread narrow crystal barriers, and time your flight through <strong>rotating magical gates</strong>.</li>
-          <li><strong>Goal:</strong> Collect <strong>9 glowing stars</strong> (+140 pts) &amp; <strong>10 golden coins</strong> (+50 pts, +energy) to unlock the <strong>Crystal Portal</strong>!</li>
+          <li><strong>Crystals &amp; Goal:</strong> Gather <strong>blue (+100)</strong>, <strong>purple (+150)</strong> &amp; <strong>golden (+250)</strong> crystals for a <strong>+300 bonus</strong>, plus <strong>9 stars</strong> &amp; <strong>10 coins</strong>!</li>
         </ul>
 
         <div class="modal-actions-stack">
