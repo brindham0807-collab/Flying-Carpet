@@ -19,6 +19,12 @@
     this.windVx = 0;
     this.windVy = 0;
     this.windIntensity = 0;
+    this.maxEnergy = 100;
+    this.energy = this.maxEnergy;
+    this.energyDrainRate = 38;
+    this.energyRechargeRate = 16;
+    this.boostLocked = false;
+    this.isBoosting = false;
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -58,6 +64,9 @@
     this.windVx = 0;
     this.windVy = 0;
     this.windIntensity = 0;
+    this.energy = this.maxEnergy;
+    this.boostLocked = false;
+    this.isBoosting = false;
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -84,6 +93,13 @@
 
   FlyingCarpet.prototype.isInvulnerable = function () {
     return this.invulnTimer > 0;
+  };
+
+  FlyingCarpet.prototype.addEnergy = function (amount) {
+    this.energy = clamp(this.energy + (amount || 0), 0, this.maxEnergy);
+    if (this.boostLocked && this.energy >= 20) {
+      this.boostLocked = false;
+    }
   };
 
   FlyingCarpet.prototype.triggerHit = function (obsX, obsY) {
@@ -174,7 +190,24 @@
     var safe = this.getSafeBounds(bounds);
     this.lastBounds = safe;
 
-    var boosting = !!(mode === 'playing' && input.boost);
+    var wantsBoost = !!(mode === 'playing' && input.boost);
+    var boosting = false;
+    if (mode === 'playing') {
+      if (wantsBoost && !this.boostLocked && this.energy > 0) {
+        boosting = true;
+        this.energy = Math.max(0, this.energy - this.energyDrainRate * dt);
+        if (this.energy <= 0) {
+          this.boostLocked = true;
+          boosting = false;
+        }
+      } else {
+        this.energy = Math.min(this.maxEnergy, this.energy + this.energyRechargeRate * dt);
+        if (this.boostLocked && this.energy >= 20) {
+          this.boostLocked = false;
+        }
+      }
+    }
+    this.isBoosting = boosting;
     this.boostAmount = expLerp(this.boostAmount, boosting ? 1 : 0, 8.5, dt);
 
     var sens = clamp((sensitivity || 100) / 100, 0.6, 1.5);

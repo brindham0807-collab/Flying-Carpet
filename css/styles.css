@@ -563,6 +563,73 @@ input {
 .hud-wind-pill.wind-left .wind-arrow { color: #ffb2a3; }
 .hud-wind-pill.wind-left .wind-meter-fill { background: #ff9480; }
 
+.hud-coins-pill {
+  gap: 6px;
+}
+
+.coin-dot {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fff8c4, #ffd447 58%, #d48212 100%);
+  border: 1.5px solid #fff3c0;
+  box-shadow: 0 0 8px rgba(255, 212, 71, 0.7);
+}
+
+.hud-coins-pill.coin-pulse {
+  animation: scorePop 0.28s ease;
+}
+
+.hud-energy-pill {
+  gap: 6px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.energy-track {
+  display: inline-block;
+  width: 68px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 232, 168, 0.28);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.energy-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6ff7e8, #ffe066);
+  box-shadow: 0 0 10px rgba(126, 248, 238, 0.6);
+  transition: width 0.08s linear, background 0.2s ease;
+}
+
+.energy-fill.mid {
+  background: linear-gradient(90deg, #ffd45e, #ff9f43);
+}
+
+.energy-fill.low {
+  background: linear-gradient(90deg, #ff7979, #ffbe76);
+  box-shadow: 0 0 8px rgba(255, 118, 118, 0.65);
+}
+
+.hud-energy-pill.boosting {
+  border-color: rgba(132, 248, 255, 0.9);
+  box-shadow: 0 0 16px rgba(112, 240, 255, 0.48);
+}
+
+.hud-energy-pill.depleted {
+  border-color: rgba(255, 128, 118, 0.8);
+}
+
+.touch-boost.depleted {
+  opacity: 0.48;
+  filter: grayscale(0.45);
+}
+
 .portal-banner {
   position: absolute;
   top: calc(74px + var(--safe-top));
@@ -1222,8 +1289,13 @@ kbd {
     width: 38px;
   }
 
-  .wind-meter {
+  .wind-meter,
+  .hud-energy-pct {
     display: none;
+  }
+
+  .energy-track {
+    width: 46px;
   }
 
   .hud-pill {

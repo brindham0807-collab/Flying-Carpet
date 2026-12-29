@@ -99,6 +99,11 @@
     this.elStars = document.getElementById('hud-stars');
     this.elProgressPill = document.querySelector('.hud-progress-pill');
     this.elProgressFill = document.getElementById('hud-progress-fill');
+    this.elCoinsPill = document.getElementById('hud-coins-pill');
+    this.elCoins = document.getElementById('hud-coins');
+    this.elEnergyPill = document.getElementById('hud-energy');
+    this.elEnergyFill = document.getElementById('hud-energy-fill');
+    this.elEnergyPct = document.getElementById('hud-energy-pct');
     this.elWindPill = document.getElementById('hud-wind');
     this.elWindArrow = document.getElementById('wind-arrow');
     this.elWindCalmDot = document.getElementById('wind-calm-dot');
@@ -759,6 +764,55 @@
     }
   };
 
+  GameApp.prototype.handleCoinsCollected = function (coins) {
+    if (!coins || coins.length === 0) return;
+    this.score += coins.length * this.level.coinPoints;
+    this.carpet.addEnergy(coins.length * this.level.coinEnergyRestore);
+    this.sound.playCoin();
+    this._updateCoinsUI(true);
+    this._updateScoreAndProgressUI(false);
+    this._updateEnergyUI();
+
+    if (this.elScorePill) {
+      this.elScorePill.classList.remove('score-pulse');
+      void this.elScorePill.offsetWidth;
+      this.elScorePill.classList.add('score-pulse');
+    }
+  };
+
+  GameApp.prototype._updateCoinsUI = function (pulse) {
+    if (!this.elCoinsPill || !this.elCoins) return;
+    if (this.currentLevel !== 2) {
+      this.elCoinsPill.classList.add('hidden');
+      return;
+    }
+    this.elCoinsPill.classList.remove('hidden');
+    this.elCoins.textContent = this.level.collectedCoins + ' / ' + this.level.totalCoins;
+    if (pulse) {
+      this.elCoinsPill.classList.remove('coin-pulse');
+      void this.elCoinsPill.offsetWidth;
+      this.elCoinsPill.classList.add('coin-pulse');
+    }
+  };
+
+  GameApp.prototype._updateEnergyUI = function () {
+    if (!this.elEnergyFill) return;
+    var pct = Math.max(0, Math.min(100, (this.carpet.energy / Math.max(1, this.carpet.maxEnergy)) * 100));
+    this.elEnergyFill.style.width = pct.toFixed(0) + '%';
+    this.elEnergyFill.classList.toggle('mid', pct <= 45 && pct > 20);
+    this.elEnergyFill.classList.toggle('low', pct <= 20 || this.carpet.boostLocked);
+    if (this.elEnergyPct) {
+      this.elEnergyPct.textContent = Math.round(pct) + '%';
+    }
+    if (this.elEnergyPill) {
+      this.elEnergyPill.classList.toggle('boosting', this.carpet.isBoosting);
+      this.elEnergyPill.classList.toggle('depleted', this.carpet.boostLocked);
+    }
+    if (this.elTouchBoost) {
+      this.elTouchBoost.classList.toggle('depleted', this.carpet.boostLocked);
+    }
+  };
+
   GameApp.prototype.handleStarsCollected = function (stars) {
     if (!stars || stars.length === 0) return;
     var hadPortal = this.level.portalOpened && this.level.collectedStars - stars.length >= this.level.totalStars;
@@ -983,11 +1037,11 @@
     if (this.elScorePill) this.elScorePill.classList.remove('score-pulse');
     if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
     if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2);
+    if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel !== 2);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
     this._updateLivesUI(false);
-    this._updateWindUI();
 
     var insets = this._getPlayableInsets();
     this.level.reset(this.viewWidth, this.viewHeight, insets, this.currentLevel);
@@ -995,8 +1049,11 @@
       this.elLevelText.textContent = this.currentLevel + ' \u2022 ' + this.level.levelName;
     }
     this._updateScoreAndProgressUI(false);
+    this._updateCoinsUI(false);
     this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
+    this._updateEnergyUI();
+    this._updateWindUI();
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
 
@@ -1164,6 +1221,7 @@
     if (this.elHeading) {
       this.elHeading.textContent = this.carpet.getDirectionLabel();
     }
+    this._updateEnergyUI();
     this._updateWindUI();
   };
 
@@ -1220,9 +1278,13 @@
         this.activeWind
       );
 
-      // Star collection & Finish Portal checks
+      // Star & coin collection + Finish Portal checks
       if (this.mode === 'playing') {
         var hitbox = this.carpet.getHitbox();
+        var pickedCoins = this.level.checkCoinCollection(hitbox, this.world.time);
+        if (pickedCoins.length > 0) {
+          this.handleCoinsCollected(pickedCoins);
+        }
         var picked = this.level.checkStarCollection(hitbox, this.world.time);
         if (picked.length > 0) {
           this.handleStarsCollected(picked);

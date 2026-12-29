@@ -319,6 +319,30 @@
     osc.stop(now + 0.16);
   };
 
+  SoundEngine.prototype.playCoin = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var pings = [
+      { freq: 987.77, delay: 0, dur: 0.11, vol: 0.15 },
+      { freq: 1318.51, delay: 0.055, dur: 0.22, vol: 0.14 }
+    ];
+    for (var i = 0; i < pings.length; i += 1) {
+      var p = pings[i];
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + p.delay;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(p.vol, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + p.dur + 0.03);
+    }
+  };
+
   SoundEngine.prototype.dispose = function () {
     if (this.chordTimer) {
       global.clearInterval(this.chordTimer);

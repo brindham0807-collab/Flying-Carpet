@@ -91,6 +91,21 @@
     { offsetX: 4.0, yRatio: 0.50, w: 240, h: 175, dir: 'left' }
   ];
 
+  // 8 Golden Collectible Coins for Level 2: Windy Valley
+  var COIN_COUNT_L2 = 8;
+  var COIN_POINTS = 50;
+  var COIN_ENERGY_RESTORE = 15;
+  var COIN_BLUEPRINT_L2 = [
+    { yRatio: 0.56 },
+    { yRatio: 0.34 },
+    { yRatio: 0.72 },
+    { yRatio: 0.42 },
+    { yRatio: 0.64 },
+    { yRatio: 0.28 },
+    { yRatio: 0.58 },
+    { yRatio: 0.36 }
+  ];
+
   // Safe corridor placements for glowing collectible stars
   var STAR_BLUEPRINT_L1 = [
     { offsetX: 0.65, yRatio: 0.68 },
@@ -144,9 +159,13 @@
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
+    this.totalCoins = this.levelNumber === 2 ? COIN_COUNT_L2 : 0;
+    this.coinPoints = COIN_POINTS;
+    this.coinEnergyRestore = COIN_ENERGY_RESTORE;
     this.obstacles = [];
     this.windZones = [];
     this.stars = [];
+    this.coins = [];
     this.starBursts = [];
     this.floatingTexts = [];
     this.portal = null;
@@ -155,6 +174,7 @@
     this.patternIndex = 0;
     this.avoidedCount = 0;
     this.collectedStars = 0;
+    this.collectedCoins = 0;
     this.distance = 0;
     this.time = 0;
     this.baseScrollSpeed = lc.scrollSpeed;
@@ -356,6 +376,29 @@
     };
   };
 
+  Level1SkyGarden.prototype._buildCoins = function () {
+    this.coins = [];
+    if (this.levelNumber !== 2) return;
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.7, 460);
+    var spacing = this.width < 640 ? 235 : 310;
+
+    for (var i = 0; i < COIN_COUNT_L2; i += 1) {
+      var bp = COIN_BLUEPRINT_L2[i];
+      this.coins.push({
+        id: i + 1,
+        x: firstX + i * spacing,
+        y: play.top + play.span * bp.yRatio,
+        yRatio: bp.yRatio,
+        r: 20 * s,
+        scale: s,
+        collected: false,
+        phase: i * 0.85
+      });
+    }
+  };
+
   Level1SkyGarden.prototype._buildStars = function () {
     this.stars = [];
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
@@ -391,6 +434,7 @@
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
+    this.totalCoins = this.levelNumber === 2 ? COIN_COUNT_L2 : 0;
     this.baseScrollSpeed = lc.scrollSpeed;
 
     this.obstacles = [];
@@ -402,6 +446,7 @@
     this.patternIndex = this.levelNumber === 2 ? 3 : 0;
     this.avoidedCount = 0;
     this.collectedStars = 0;
+    this.collectedCoins = 0;
     this.distance = 0;
     this.time = 0;
 
@@ -416,6 +461,7 @@
     }
 
     this._buildStars();
+    this._buildCoins();
     this._buildWindZones();
   };
 
@@ -446,6 +492,14 @@
       st.y = play.top + play.span * st.yRatio;
       st.scale = s;
       st.r = 28 * s;
+    }
+
+    for (i = 0; i < this.coins.length; i += 1) {
+      var cn = this.coins[i];
+      cn.x *= sx;
+      cn.y = play.top + play.span * cn.yRatio;
+      cn.scale = s;
+      cn.r = 20 * s;
     }
 
     if (this.portal) {
@@ -592,6 +646,24 @@
       }
     }
 
+    // 3b. Update Level 2 golden coins (missed coins loop ahead gently)
+    var rightmostCoinX = this.width + 50;
+    for (i = 0; i < this.coins.length; i += 1) {
+      if (!this.coins[i].collected && this.coins[i].x > rightmostCoinX) {
+        rightmostCoinX = this.coins[i].x;
+      }
+    }
+    for (i = 0; i < this.coins.length; i += 1) {
+      var cn = this.coins[i];
+      if (cn.collected) continue;
+      cn.x -= speed * dt;
+      if (cn.x < -56) {
+        cn.x = Math.max(this.width + 120, rightmostCoinX + 290);
+        cn.y = play.top + play.span * cn.yRatio;
+        rightmostCoinX = cn.x;
+      }
+    }
+
     // 3. Update Finish Portal once all 5 stars are collected
     if (this.portal && !this.portal.entered) {
       this.portal.pulse += dt * 3.2;
@@ -688,6 +760,65 @@
     }
 
     return collectedNow;
+  };
+
+  Level1SkyGarden.prototype.checkCoinCollection = function (carpetHitbox, time) {
+    if (!carpetHitbox || this.coins.length === 0) return [];
+    var collectedNow = [];
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.coins.length; i += 1) {
+      var cn = this.coins[i];
+      if (cn.collected) continue;
+      var bobY = cn.y + Math.sin((time || 0) * 3.8 + cn.phase) * 5 * cn.scale;
+      var dx = cn.x - cx;
+      var dy = bobY - cy;
+      var pickR = cn.r + cr + 10;
+      if (dx * dx + dy * dy <= pickR * pickR) {
+        cn.collected = true;
+        this.collectedCoins += 1;
+        this._spawnCoinBurst(cn.x, bobY, cn.scale);
+        this.floatingTexts.push({
+          x: cn.x,
+          y: bobY - 10,
+          text: '+' + this.coinPoints,
+          life: 1,
+          color: '#ffe57a'
+        });
+        collectedNow.push(cn);
+      }
+    }
+    return collectedNow;
+  };
+
+  Level1SkyGarden.prototype._spawnCoinBurst = function (x, y, scale) {
+    var s = scale || 1;
+    var shards = [];
+    var colors = ['#fff6c4', '#ffd34d', '#f5a623', '#ffffff'];
+    for (var i = 0; i < 10; i += 1) {
+      var angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.25;
+      var spd = (60 + Math.random() * 115) * s;
+      shards.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: (3 + Math.random() * 2.5) * s,
+        color: colors[i % colors.length],
+        spin: Math.random() * Math.PI * 2
+      });
+    }
+    this.starBursts.push({
+      x: x,
+      y: y,
+      scale: s * 0.85,
+      ringR: 10 * s,
+      life: 1,
+      decay: 1.9,
+      shards: shards
+    });
   };
 
   Level1SkyGarden.prototype.checkPortalEntry = function (carpetHitbox) {
@@ -791,6 +922,13 @@
       ctx.restore();
     }
 
+    // Draw golden collectible coins (Level 2)
+    for (i = 0; i < this.coins.length; i += 1) {
+      var cn = this.coins[i];
+      if (cn.collected || cn.x < -64 || cn.x > this.width + 64) continue;
+      this._drawCoin(ctx, cn, time);
+    }
+
     // Draw glowing collectible stars
     for (i = 0; i < this.stars.length; i += 1) {
       var st = this.stars[i];
@@ -833,10 +971,77 @@
       ctx.strokeStyle = 'rgba(42, 22, 6, 0.72)';
       ctx.lineWidth = 4;
       ctx.strokeText(ft.text, ft.x, ft.y);
-      ctx.fillStyle = '#fff3b0';
+      ctx.fillStyle = ft.color || '#fff3b0';
       ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     }
+  };
+
+  Level1SkyGarden.prototype._drawCoin = function (ctx, cn, time) {
+    var s = cn.scale;
+    var bobY = cn.y + Math.sin(time * 3.8 + cn.phase) * 5 * s;
+    var spinCos = Math.cos(time * 4.2 + cn.phase);
+    var coinRx = Math.max(4.5 * s, Math.abs(spinCos) * 15 * s);
+    var coinRy = 15 * s;
+
+    ctx.save();
+    ctx.translate(cn.x, bobY);
+
+    // Warm radiant golden glow halo
+    var halo = ctx.createRadialGradient(0, 0, 3 * s, 0, 0, 34 * s);
+    halo.addColorStop(0, 'rgba(255, 232, 130, 0.78)');
+    halo.addColorStop(0.5, 'rgba(255, 192, 56, 0.32)');
+    halo.addColorStop(1, 'rgba(255, 180, 40, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Thick metallic edge rim behind coin face
+    ctx.fillStyle = '#c47b10';
+    ctx.beginPath();
+    ctx.ellipse(spinCos >= 0 ? -2.2 * s : 2.2 * s, 0, coinRx, coinRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning golden coin face
+    var faceGrad = ctx.createLinearGradient(-coinRx, -coinRy, coinRx, coinRy);
+    faceGrad.addColorStop(0, '#fff7c2');
+    faceGrad.addColorStop(0.45, '#ffd447');
+    faceGrad.addColorStop(1, '#d98a16');
+    ctx.fillStyle = faceGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, coinRx, coinRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#fff5cb';
+    ctx.lineWidth = Math.max(1.2, 2.0 * s);
+    ctx.stroke();
+
+    // Inner embossed ring & diamond emblem when facing forward
+    if (coinRx > 7 * s) {
+      ctx.strokeStyle = 'rgba(168, 102, 10, 0.55)';
+      ctx.lineWidth = Math.max(1, 1.4 * s);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, coinRx * 0.68, coinRy * 0.68, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff8d4';
+      ctx.beginPath();
+      ctx.moveTo(0, -6 * s);
+      ctx.lineTo(coinRx * 0.34, 0);
+      ctx.lineTo(0, 6 * s);
+      ctx.lineTo(-coinRx * 0.34, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Occasional top-right glint sparkle
+    if (Math.sin(time * 5 + cn.phase) > 0.65) {
+      ctx.fillStyle = '#ffffff';
+      this._drawFourPointStar(ctx, 8 * s, -10 * s, 4.5 * s, time * 3);
+    }
+
+    ctx.restore();
   };
 
   Level1SkyGarden.prototype._drawStar = function (ctx, st, time) {
