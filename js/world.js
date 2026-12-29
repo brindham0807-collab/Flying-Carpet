@@ -21,6 +21,8 @@
     this.motes = [];
     this.petals = [];
     this.windStreaks = [];
+    this.caveClustersFar = [];
+    this.caveClustersMid = [];
     this._initEntities();
   }
 
@@ -112,6 +114,31 @@
         alpha: rand(0.14, 0.34),
         phase: rand(0, Math.PI * 2),
         amp: rand(4, 11)
+      });
+    }
+
+    // Parallax glowing blue, purple, and pink crystal formations for Level 3: Crystal Cave
+    var colorKeys = ['blue', 'purple', 'pink'];
+    this.caveClustersFar = [];
+    for (i = 0; i < 9; i += 1) {
+      this.caveClustersFar.push({
+        x: (this.width / 7.5) * i,
+        top: i % 2 === 0,
+        scale: rand(0.68, 1.05),
+        color: colorKeys[i % 3],
+        phase: rand(0, Math.PI * 2),
+        speed: 18
+      });
+    }
+    this.caveClustersMid = [];
+    for (i = 0; i < 8; i += 1) {
+      this.caveClustersMid.push({
+        x: (this.width / 6.5) * i + 60,
+        top: i % 2 === 1,
+        scale: rand(0.85, 1.28),
+        color: colorKeys[(i + 1) % 3],
+        phase: rand(0, Math.PI * 2),
+        speed: 38
       });
     }
   };
@@ -242,6 +269,8 @@
     scaleList(this.motes);
     scaleList(this.petals);
     scaleList(this.windStreaks);
+    scaleList(this.caveClustersFar);
+    scaleList(this.caveClustersMid);
   };
 
   World.prototype.update = function (dt, speedFactor) {
@@ -352,6 +381,19 @@
         ws.y = rand(this.height * 0.1, this.height * 0.88);
       }
     }
+
+    // Scroll Crystal Cave parallax crystal clusters
+    var scrollClusters = function (list, width) {
+      for (var k = 0; k < list.length; k += 1) {
+        var cc = list[k];
+        cc.x -= cc.speed * speedMul * dt;
+        if (cc.x < -140) {
+          cc.x = width + rand(80, 190);
+        }
+      }
+    };
+    scrollClusters(this.caveClustersFar, this.width);
+    scrollClusters(this.caveClustersMid, this.width);
   };
 
   World.prototype.drawBackground = function (ctx, theme, quality) {
@@ -359,13 +401,19 @@
     var h = this.height;
     var i;
 
-    // 1. Sky gradient
+    // 1. Sky / cavern gradient
     var skyGrad = ctx.createLinearGradient(0, 0, 0, h);
     for (i = 0; i < theme.skyStops.length; i += 1) {
       skyGrad.addColorStop(theme.skyStops[i][0], theme.skyStops[i][1]);
     }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, h);
+
+    // Special subterranean magical cavern environment for Level 3: Crystal Cave
+    if (theme.cave) {
+      this._drawCrystalCaveBackground(ctx, w, h, theme, quality);
+      return;
+    }
 
     // 2. Twinkling stars
     if (theme.starAlpha > 0) {
@@ -442,15 +490,17 @@
       ctx.restore();
     }
 
-    // Ambient floating golden magic motes
+    // Ambient floating golden magic motes (or multicolored blue/purple/pink crystal spores in cave!)
     var moteLimit = Math.min(this.motes.length, quality.moteCount);
     ctx.save();
+    var caveSporeRGB = ['98, 232, 255', '180, 122, 255', '255, 115, 200'];
     for (i = 0; i < moteLimit; i += 1) {
       var m = this.motes[i];
       var pulse = 0.55 + 0.45 * Math.sin(this.time * 2.4 + m.phase);
-      ctx.fillStyle = 'rgba(' + theme.moteColor + ', ' + (m.alpha * pulse).toFixed(3) + ')';
+      var rgb = theme.cave ? caveSporeRGB[i % 3] : theme.moteColor;
+      ctx.fillStyle = 'rgba(' + rgb + ', ' + (m.alpha * pulse).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.arc(m.x, m.y, theme.cave ? m.r * 1.25 : m.r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -936,6 +986,161 @@
     ctx.beginPath();
     ctx.ellipse(-w * 0.08, -4 * s, w * 0.36, 6 * s, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
+  };
+
+  World.prototype._drawCrystalCaveBackground = function (ctx, w, h, theme) {
+    var i;
+    var pal = theme.crystalColors;
+
+    // 1. Soft atmospheric radial cave glows (blue, purple, pink pools of magical light)
+    var pools = [
+      { x: w * 0.22, y: h * 0.42, r: Math.max(w, h) * 0.34, color: 'rgba(98, 232, 255, 0.16)' },
+      { x: w * 0.56, y: h * 0.35, r: Math.max(w, h) * 0.38, color: 'rgba(180, 122, 255, 0.18)' },
+      { x: w * 0.84, y: h * 0.62, r: Math.max(w, h) * 0.32, color: 'rgba(255, 115, 200, 0.16)' }
+    ];
+    for (i = 0; i < pools.length; i += 1) {
+      var pl = pools[i];
+      var pg = ctx.createRadialGradient(pl.x, pl.y, 12, pl.x, pl.y, pl.r);
+      pg.addColorStop(0, pl.color);
+      pg.addColorStop(1, 'rgba(20, 14, 52, 0)');
+      ctx.fillStyle = pg;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 2. Volumetric slanted light shafts piercing down through cave fissures
+    ctx.save();
+    for (i = 0; i < 4; i += 1) {
+      var bx = w * (0.14 + i * 0.24) + Math.sin(this.time * 0.3 + i) * 18;
+      var bw = 85 + (i % 2) * 38;
+      var bg = ctx.createLinearGradient(bx, 0, bx + 90, h * 0.85);
+      var tint = i % 3 === 0 ? '98, 232, 255' : i % 3 === 1 ? '180, 122, 255' : '255, 115, 200';
+      bg.addColorStop(0, 'rgba(' + tint + ', 0.15)');
+      bg.addColorStop(0.55, 'rgba(' + tint + ', 0.05)');
+      bg.addColorStop(1, 'rgba(' + tint + ', 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw * 0.35, 0);
+      ctx.lineTo(bx + bw * 0.35, 0);
+      ctx.lineTo(bx + bw * 1.15 + 90, h * 0.88);
+      ctx.lineTo(bx - bw * 0.15 + 90, h * 0.88);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Distant glowing ceiling stalactites & cavern arch ridge
+    ctx.fillStyle = '#141036';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    var stepX = 64;
+    for (var x = 0; x <= w + stepX; x += stepX) {
+      var scrollF = x + this.time * 14;
+      var drop = 48 + Math.abs(Math.sin(scrollF * 0.011)) * 68 + Math.abs(Math.cos(scrollF * 0.023)) * 28;
+      ctx.lineTo(x, drop);
+    }
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Distant floor stalagmite ridge
+    ctx.fillStyle = '#110d30';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (x = 0; x <= w + stepX; x += stepX) {
+      var scrollB = x + this.time * 16;
+      var rise = 52 + Math.abs(Math.cos(scrollB * 0.012)) * 62 + Math.abs(Math.sin(scrollB * 0.021)) * 26;
+      ctx.lineTo(x, h - rise);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Far glowing blue, purple & pink crystal clusters
+    for (i = 0; i < this.caveClustersFar.length; i += 1) {
+      var cf = this.caveClustersFar[i];
+      this._drawCrystalCluster(ctx, cf.x, cf.top ? 26 : h - 22, cf.scale * 0.8, cf.top ? 1 : -1, pal[cf.color], cf.phase, 0.72);
+    }
+
+    // 5. Shimmering lower subterranean mist reflection
+    var floorMist = ctx.createLinearGradient(0, h * 0.76, 0, h);
+    floorMist.addColorStop(0, 'rgba(30, 120, 165, 0)');
+    floorMist.addColorStop(1, 'rgba(84, 210, 255, 0.22)');
+    ctx.fillStyle = floorMist;
+    ctx.fillRect(0, h * 0.76, w, h * 0.24);
+
+    // 6. Mid glowing blue, purple & pink hero crystal clusters
+    for (i = 0; i < this.caveClustersMid.length; i += 1) {
+      var cm = this.caveClustersMid[i];
+      this._drawCrystalCluster(ctx, cm.x, cm.top ? 18 : h - 14, cm.scale, cm.top ? 1 : -1, pal[cm.color], cm.phase, 0.96);
+    }
+  };
+
+  World.prototype._drawCrystalCluster = function (ctx, x, y, scale, dirY, colors, phase, opacity) {
+    // dirY: +1 hangs down from ceiling, -1 rises up from cavern floor
+    var pulse = 0.84 + 0.16 * Math.sin(this.time * 2.4 + phase);
+    var s = scale;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(x, y);
+
+    // Soft bioluminescent halo behind the crystal cluster
+    var glowR = 72 * s * pulse;
+    var glow = ctx.createRadialGradient(0, dirY * 36 * s, 6, 0, dirY * 36 * s, glowR);
+    glow.addColorStop(0, colors.glow);
+    glow.addColorStop(1, 'rgba(20, 14, 52, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, dirY * 36 * s, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw 3 faceted crystal spikes at charming fan angles
+    var spikes = [
+      { ox: -18 * s, angle: -0.32 * dirY, w: 14 * s, h: 66 * s },
+      { ox: 0, angle: 0.04 * dirY, w: 19 * s, h: 98 * s },
+      { ox: 20 * s, angle: 0.36 * dirY, w: 13 * s, h: 60 * s }
+    ];
+    for (var i = 0; i < spikes.length; i += 1) {
+      var sp = spikes[i];
+      ctx.save();
+      ctx.translate(sp.ox, 0);
+      ctx.rotate(sp.angle);
+
+      // Crystal main faceted silhouette
+      ctx.beginPath();
+      ctx.moveTo(-sp.w * 0.5, 0);
+      ctx.lineTo(-sp.w * 0.42, dirY * sp.h * 0.72);
+      ctx.lineTo(0, dirY * sp.h);
+      ctx.lineTo(sp.w * 0.42, dirY * sp.h * 0.72);
+      ctx.lineTo(sp.w * 0.5, 0);
+      ctx.closePath();
+
+      var cg = ctx.createLinearGradient(-sp.w * 0.5, 0, sp.w * 0.5, dirY * sp.h);
+      cg.addColorStop(0, colors.dark);
+      cg.addColorStop(0.55, colors.core);
+      cg.addColorStop(1, colors.light);
+      ctx.fillStyle = cg;
+      ctx.fill();
+
+      // Bright specular left facet
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(-sp.w * 0.42, dirY * sp.h * 0.72);
+      ctx.lineTo(0, dirY * sp.h);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sharp luminous crystal edge
+      ctx.strokeStyle = colors.light;
+      ctx.globalAlpha = opacity * 0.72;
+      ctx.lineWidth = Math.max(1, 1.5 * s);
+      ctx.stroke();
+
+      ctx.restore();
+    }
 
     ctx.restore();
   };

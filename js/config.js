@@ -207,29 +207,35 @@
     crystal: {
       name: 'Crystal Cave',
       skyStops: [
-        [0.0, '#0a0e29'],
-        [0.32, '#1b1d52'],
-        [0.64, '#3a2a75'],
-        [0.88, '#1e4e7a'],
-        [1.0, '#187c8c']
+        [0.0, '#090a22'],
+        [0.28, '#171342'],
+        [0.58, '#2b1859'],
+        [0.82, '#1d2d61'],
+        [1.0, '#104c6b']
       ],
-      sun: { x: 0.52, y: 0.26, radius: 42, core: '#dffcff', glow: 'rgba(104, 234, 255, 0.56)', outer: 'rgba(128, 96, 255, 0)' },
-      rayColor: 'rgba(130, 240, 255, 0.075)',
-      starAlpha: 0.85,
-      aurora: true,
+      sun: { x: 0.52, y: 0.24, radius: 38, core: '#e6fdff', glow: 'rgba(98, 232, 255, 0.42)', outer: 'rgba(180, 108, 255, 0)' },
+      rayColor: 'rgba(148, 224, 255, 0.08)',
+      starAlpha: 0.65,
+      aurora: false,
       petals: false,
       windy: false,
       mountains: false,
-      cloudFar: { top: '#5a6cb0', mid: '#3a3b7d', bottom: '#232457' },
-      cloudMid: { top: '#6d78c2', mid: '#414087', bottom: '#272459' },
-      cloudNear: { top: 'rgba(132, 224, 255, 0.36)', bottom: 'rgba(54, 46, 118, 0.26)' },
+      cave: true,
+      crystalColors: {
+        blue: { core: '#62e8ff', light: '#d6fbff', dark: '#1a6c9e', glow: 'rgba(98, 232, 255, 0.58)' },
+        purple: { core: '#b47aff', light: '#edd9ff', dark: '#522599', glow: 'rgba(180, 122, 255, 0.58)' },
+        pink: { core: '#ff73c8', light: '#ffd4ef', dark: '#9e1f6f', glow: 'rgba(255, 115, 200, 0.56)' }
+      },
+      cloudFar: { top: '#4e5aa6', mid: '#322b6e', bottom: '#1c1845' },
+      cloudMid: { top: '#5d4fa8', mid: '#382c75', bottom: '#1e1647' },
+      cloudNear: { top: 'rgba(130, 228, 255, 0.26)', bottom: 'rgba(128, 62, 182, 0.22)' },
       island: {
         grassTop: '#6ce8db',
         grassMid: '#37a6ad',
         grassDark: '#1b5f70',
-        rockLight: '#7365a8',
-        rockMid: '#453973',
-        rockDark: '#231c42',
+        rockLight: '#5a4e8c',
+        rockMid: '#352a61',
+        rockDark: '#191338',
         foliageLight: '#9efcff',
         foliageMid: '#4ec4cf',
         foliageDark: '#226b82',
@@ -239,8 +245,8 @@
         crystalGlow: 'rgba(168, 128, 255, 0.72)',
         rim: 'rgba(148, 246, 255, 0.44)'
       },
-      haze: 'rgba(64, 198, 214, 0.22)',
-      moteColor: '148, 248, 255'
+      haze: 'rgba(116, 78, 214, 0.24)',
+      moteColor: '255, 168, 232'
     }
   };
 

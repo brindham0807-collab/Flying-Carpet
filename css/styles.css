@@ -824,6 +824,19 @@ input {
   color: transparent;
 }
 
+.l3-intro-panel {
+  width: min(92vw, 420px);
+  border-color: rgba(168, 138, 255, 0.52);
+  box-shadow: var(--shadow-deep), 0 0 36px rgba(140, 100, 255, 0.22);
+}
+
+.crystal-title {
+  background: linear-gradient(180deg, #e0fdff 0%, #9efcff 36%, #c89eff 72%, #ff82d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 .intro-list {
   list-style: none;
   display: flex;

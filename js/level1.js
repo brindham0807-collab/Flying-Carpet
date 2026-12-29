@@ -937,11 +937,15 @@
       ctx.save();
       ctx.translate(obs.x, obs.y);
       if (obs.type === 'cloud') {
-        this._drawStormCloud(ctx, obs, time);
+        if (this.levelNumber === 3) this._drawCaveMistCloud(ctx, obs, time);
+        else this._drawStormCloud(ctx, obs, time);
       } else if (obs.type === 'rock') {
-        this._drawSkyRock(ctx, obs, time);
+        if (this.levelNumber === 3) this._drawCrystalRockObstacle(ctx, obs, time);
+        else this._drawSkyRock(ctx, obs, time);
       } else if (obs.type === 'platform') {
         this._drawMovingPlatform(ctx, obs, time);
+      } else if (this.levelNumber === 3) {
+        this._drawCrystalShelfObstacle(ctx, obs, time);
       } else if (this.levelNumber === 2) {
         this._drawValleyMountainObstacle(ctx, obs, time);
       } else {
@@ -1816,6 +1820,195 @@
     ctx.fillText(style.label.toUpperCase(), 0, -halfH + 16 * s);
 
     ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawMiniCrystal = function (ctx, x, y, w, h, angle, baseColor, lightColor) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.42, -h * 0.72);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(w * 0.42, -h * 0.72);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+    ctx.fillStyle = baseColor;
+    ctx.fill();
+    ctx.fillStyle = lightColor;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -h * 0.72);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawCaveMistCloud = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Glowing pink-purple bioluminescent fog halo
+    var glow = ctx.createRadialGradient(0, 0, 10 * s, 0, 0, 78 * s);
+    glow.addColorStop(0, flash > 0 ? 'rgba(255, 110, 110, 0.52)' : 'rgba(180, 108, 255, 0.36)');
+    glow.addColorStop(1, 'rgba(98, 232, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(0, 2 * s, 78 * s, 48 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    var puffs = [
+      { x: -38 * s, y: 8 * s, r: 28 * s },
+      { x: -16 * s, y: -12 * s, r: 32 * s },
+      { x: 14 * s, y: -10 * s, r: 31 * s },
+      { x: 38 * s, y: 8 * s, r: 27 * s },
+      { x: 0, y: 12 * s, r: 29 * s }
+    ];
+
+    ctx.fillStyle = flash > 0 ? '#a83c5c' : '#2c1f5c';
+    ctx.beginPath();
+    for (var i = 0; i < puffs.length; i += 1) {
+      ctx.moveTo(puffs[i].x + puffs[i].r, puffs[i].y + 5 * s);
+      ctx.arc(puffs[i].x, puffs[i].y + 5 * s, puffs[i].r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    ctx.fillStyle = flash > 0 ? '#e36486' : '#583b9e';
+    ctx.beginPath();
+    for (i = 0; i < puffs.length; i += 1) {
+      ctx.moveTo(puffs[i].x + puffs[i].r * 0.92, puffs[i].y);
+      ctx.arc(puffs[i].x, puffs[i].y, puffs[i].r * 0.92, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Glowing pink & blue crystal spore highlight crowns
+    ctx.fillStyle = flash > 0 ? '#ffd0dc' : '#b47aff';
+    ctx.beginPath();
+    ctx.arc(-16 * s, -16 * s, 19 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = flash > 0 ? '#ffe0e8' : '#62e8ff';
+    ctx.beginPath();
+    ctx.arc(14 * s, -14 * s, 18 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crackling pink-cyan cave lightning spark
+    if (Math.sin(time * 5.6 + obs.seed) > 0.3 || flash > 0.2) {
+      ctx.strokeStyle = '#ff9ee0';
+      ctx.lineWidth = Math.max(1.5, 2.8 * s);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4 * s, 2 * s);
+      ctx.lineTo(7 * s, 14 * s);
+      ctx.lineTo(-2 * s, 18 * s);
+      ctx.lineTo(8 * s, 32 * s);
+      ctx.stroke();
+    }
+  };
+
+  Level1SkyGarden.prototype._drawCrystalRockObstacle = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Glowing multicolor crystal aura
+    var aura = ctx.createRadialGradient(0, 0, 8 * s, 0, 0, 62 * s);
+    aura.addColorStop(0, flash > 0 ? 'rgba(255, 110, 110, 0.52)' : 'rgba(98, 232, 255, 0.34)');
+    aura.addColorStop(0.55, 'rgba(255, 115, 200, 0.2)');
+    aura.addColorStop(1, 'rgba(98, 232, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 62 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sprouting blue, purple, and pink crystal spikes around the dark obsidian boulder
+    this._drawMiniCrystal(ctx, -18 * s, -14 * s, 16 * s, 36 * s, -0.45, '#62e8ff', 'rgba(255,255,255,0.55)');
+    this._drawMiniCrystal(ctx, 2 * s, -22 * s, 18 * s, 44 * s, 0.06, '#b47aff', 'rgba(255,255,255,0.55)');
+    this._drawMiniCrystal(ctx, 20 * s, -10 * s, 15 * s, 34 * s, 0.5, '#ff73c8', 'rgba(255,255,255,0.55)');
+
+    // Faceted dark violet obsidian stone core
+    ctx.beginPath();
+    ctx.moveTo(-34 * s, -12 * s);
+    ctx.lineTo(-14 * s, -30 * s);
+    ctx.lineTo(18 * s, -26 * s);
+    ctx.lineTo(38 * s, -6 * s);
+    ctx.lineTo(30 * s, 24 * s);
+    ctx.lineTo(4 * s, 42 * s);
+    ctx.lineTo(-24 * s, 30 * s);
+    ctx.lineTo(-40 * s, 6 * s);
+    ctx.closePath();
+
+    var rg = ctx.createLinearGradient(-30 * s, -30 * s, 30 * s, 40 * s);
+    rg.addColorStop(0, flash > 0 ? '#ffc4d0' : '#574a87');
+    rg.addColorStop(0.55, flash > 0 ? '#c94f6d' : '#2d2354');
+    rg.addColorStop(1, flash > 0 ? '#702138' : '#161130');
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#94aaff';
+    ctx.lineWidth = Math.max(1.4, 2.0 * s);
+    ctx.stroke();
+
+    // Pulsing glowing rune core
+    var rp = 0.65 + 0.35 * Math.sin(time * 3.8 + obs.seed);
+    ctx.fillStyle = 'rgba(255, 130, 212, ' + rp.toFixed(2) + ')';
+    this._drawFourPointStar(ctx, 0, 4 * s, 11 * s, time * 1.4);
+  };
+
+  Level1SkyGarden.prototype._drawCrystalShelfObstacle = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Soft glowing cavern halo behind the floating shelf
+    var halo = ctx.createRadialGradient(0, 8 * s, 16 * s, 0, 8 * s, 96 * s);
+    halo.addColorStop(0, flash > 0 ? 'rgba(255, 110, 110, 0.5)' : 'rgba(180, 122, 255, 0.34)');
+    halo.addColorStop(0.55, 'rgba(98, 232, 255, 0.16)');
+    halo.addColorStop(1, 'rgba(20, 14, 52, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, 10 * s, 96 * s, 58 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing blue, purple & pink crystal spires standing on the shelf
+    this._drawMiniCrystal(ctx, -38 * s, -2 * s, 16 * s, 42 * s, -0.22, '#62e8ff', 'rgba(255,255,255,0.55)');
+    this._drawMiniCrystal(ctx, -10 * s, -4 * s, 20 * s, 56 * s, 0.04, '#b47aff', 'rgba(255,255,255,0.55)');
+    this._drawMiniCrystal(ctx, 22 * s, -2 * s, 17 * s, 46 * s, 0.2, '#ff73c8', 'rgba(255,255,255,0.55)');
+    this._drawMiniCrystal(ctx, 44 * s, 0, 13 * s, 30 * s, 0.36, '#62e8ff', 'rgba(255,255,255,0.5)');
+
+    // Sculpted dark obsidian rock shelf underside
+    ctx.beginPath();
+    ctx.moveTo(-66 * s, 0);
+    ctx.lineTo(-54 * s, 24 * s);
+    ctx.lineTo(-26 * s, 42 * s);
+    ctx.lineTo(0, 58 * s);
+    ctx.lineTo(30 * s, 40 * s);
+    ctx.lineTo(54 * s, 24 * s);
+    ctx.lineTo(66 * s, 0);
+    ctx.closePath();
+    var rg = ctx.createLinearGradient(0, 0, 0, 58 * s);
+    rg.addColorStop(0, flash > 0 ? '#f094a8' : '#584b8c');
+    rg.addColorStop(0.55, flash > 0 ? '#bd4e6c' : '#2d2357');
+    rg.addColorStop(1, flash > 0 ? '#6e223a' : '#161030');
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#85f0ff';
+    ctx.lineWidth = Math.max(1.4, 2.0 * s);
+    ctx.stroke();
+
+    // Glowing cyan-violet rim ridge
+    ctx.fillStyle = '#334e8c';
+    ctx.beginPath();
+    ctx.ellipse(0, 4 * s, 67 * s, 12 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7cdfff';
+    ctx.beginPath();
+    ctx.ellipse(-4 * s, -2 * s, 52 * s, 6 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tiny pulsing specular shimmer
+    if (Math.sin(time * 4.5 + obs.seed) > 0.25) {
+      ctx.fillStyle = '#ffffff';
+      this._drawFourPointStar(ctx, -10 * s, -48 * s, 7 * s, time * 2);
+    }
   };
 
   global.G0437 = global.G0437 || {};
