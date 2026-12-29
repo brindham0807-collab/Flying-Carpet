@@ -51,6 +51,19 @@
     { gapX: 360, type: 'rock', yRatio: 0.54, size: 1.0, moveAxis: 'y', moveSpeed: 1.86, moveAmp: 40 }
   ];
 
+  // Energy Refill Orbs for Level 4: Storm Kingdom (restores Boost Energy & Magic Energy!)
+  var ENERGY_ORB_COUNT_L4 = 5;
+  var ENERGY_ORB_POINTS = 75;
+  var ENERGY_ORB_FULL_BONUS = 50;
+  var ENERGY_ORB_MASTERY_BONUS = 200;
+  var ENERGY_ORB_BLUEPRINT_L4 = [
+    { yRatio: 0.42 },
+    { yRatio: 0.68 },
+    { yRatio: 0.30 },
+    { yRatio: 0.58 },
+    { yRatio: 0.44 }
+  ];
+
   // Magical Switches & Locked Gate puzzles for Level 4: Storm Kingdom ONLY.
   // Each locked gate requires activating its 2 linked proximity switches.
   var PUZZLE_BLUEPRINT_L4 = [
@@ -315,6 +328,14 @@
     this.lightningZones = [];
     this.switches = [];
     this.lockedGates = [];
+    this.energyOrbs = [];
+    this.collectedEnergyOrbIds = {};
+    this.collectedEnergyOrbs = 0;
+    this.totalEnergyOrbs = 0;
+    this.energyOrbPoints = ENERGY_ORB_POINTS;
+    this.energyOrbFullBonus = ENERGY_ORB_FULL_BONUS;
+    this.energyMasteryBonus = ENERGY_ORB_MASTERY_BONUS;
+    this.energyBonusAwarded = false;
     this.openedGatesCount = 0;
     this.totalLockedGates = 0;
     this.stars = [];
@@ -467,9 +488,46 @@
     }
   };
 
+  Level1SkyGarden.prototype._buildEnergyOrbs = function () {
+    this.energyOrbs = [];
+    this.collectedEnergyOrbIds = {};
+    this.collectedEnergyOrbs = 0;
+    this.totalEnergyOrbs = 0;
+    this.energyBonusAwarded = false;
+    if (this.levelNumber !== 4) return;
+
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.72, 480);
+    var spacing = this.width < 640 ? 340 : 480;
+
+    for (var i = 0; i < ENERGY_ORB_COUNT_L4; i += 1) {
+      var bp = ENERGY_ORB_BLUEPRINT_L4[i];
+      this.energyOrbs.push({
+        id: i + 1,
+        x: firstX + i * spacing,
+        y: play.top + play.span * bp.yRatio,
+        yRatio: bp.yRatio,
+        r: 22 * s,
+        scale: s,
+        collected: false,
+        phase: i * 1.4
+      });
+    }
+    this.totalEnergyOrbs = this.energyOrbs.length;
+  };
+
   Level1SkyGarden.prototype._buildPuzzles = function () {
     this.switches = [];
     this.lockedGates = [];
+    this.energyOrbs = [];
+    this.collectedEnergyOrbIds = {};
+    this.collectedEnergyOrbs = 0;
+    this.totalEnergyOrbs = 0;
+    this.energyOrbPoints = ENERGY_ORB_POINTS;
+    this.energyOrbFullBonus = ENERGY_ORB_FULL_BONUS;
+    this.energyMasteryBonus = ENERGY_ORB_MASTERY_BONUS;
+    this.energyBonusAwarded = false;
     this.openedGatesCount = 0;
     this.totalLockedGates = 0;
     if (this.levelNumber !== 4) return;
@@ -776,6 +834,7 @@
     this._buildWindZones();
     this._buildLightningZones();
     this._buildPuzzles();
+    this._buildEnergyOrbs();
   };
 
   Level1SkyGarden.prototype.resize = function (width, height, insets) {
@@ -859,6 +918,14 @@
       lg.x *= sx;
       lg.scale = s;
       lg.width = 44 * s;
+    }
+
+    for (i = 0; i < this.energyOrbs.length; i += 1) {
+      var eo = this.energyOrbs[i];
+      eo.x *= sx;
+      eo.y = play.top + play.span * eo.yRatio;
+      eo.scale = s;
+      eo.r = 22 * s;
     }
   };
 
@@ -1047,6 +1114,24 @@
       }
     }
 
+    // 2d. Update Level 4 Energy Refill Orbs (loop ahead if missed so player never runs dry)
+    var rightmostEoX = this.width + 80;
+    for (i = 0; i < this.energyOrbs.length; i += 1) {
+      if (!this.energyOrbs[i].collected && this.energyOrbs[i].x > rightmostEoX) {
+        rightmostEoX = this.energyOrbs[i].x;
+      }
+    }
+    for (i = 0; i < this.energyOrbs.length; i += 1) {
+      var eo = this.energyOrbs[i];
+      if (eo.collected) continue;
+      eo.x -= speed * dt;
+      if (eo.x < -64) {
+        eo.x = Math.max(this.width + 150, rightmostEoX + 420);
+        eo.y = play.top + play.span * eo.yRatio;
+        rightmostEoX = eo.x;
+      }
+    }
+
     // 3. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
     var rightmostStarX = this.width + 60;
     for (i = 0; i < this.stars.length; i += 1) {
@@ -1140,6 +1225,49 @@
         this.floatingTexts.splice(i, 1);
       }
     }
+  };
+
+  Level1SkyGarden.prototype.checkEnergyOrbCollection = function (carpetHitbox, time) {
+    if (!carpetHitbox || this.energyOrbs.length === 0) return { items: [], masteryBonus: false };
+    var items = [];
+    var masteryBonus = false;
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.energyOrbs.length; i += 1) {
+      var eo = this.energyOrbs[i];
+      if (eo.collected || this.collectedEnergyOrbIds[eo.id]) continue;
+      var bobY = eo.y + Math.sin((time || 0) * 3.6 + eo.phase) * 6 * eo.scale;
+      var dx = eo.x - cx;
+      var dy = bobY - cy;
+      var pickR = eo.r + cr + 10;
+      if (dx * dx + dy * dy <= pickR * pickR) {
+        eo.collected = true;
+        this.collectedEnergyOrbIds[eo.id] = true;
+        this.collectedEnergyOrbs = Object.keys(this.collectedEnergyOrbIds).length;
+        this._spawnCrystalBurst(eo.x, bobY, eo.scale * 1.05, {
+          light: '#e8fffb',
+          core: '#52ffe8',
+          dark: '#0e6e7a'
+        });
+        items.push({ orb: eo, x: eo.x, y: bobY });
+      }
+    }
+
+    if (this.totalEnergyOrbs > 0 && this.collectedEnergyOrbs >= this.totalEnergyOrbs && !this.energyBonusAwarded) {
+      this.energyBonusAwarded = true;
+      masteryBonus = true;
+      this.floatingTexts.push({
+        x: cx,
+        y: Math.max(84, cy - 42),
+        text: '+' + this.energyMasteryBonus + ' ENERGY BONUS!',
+        life: 1.3,
+        color: '#9efff0'
+      });
+    }
+
+    return { items: items, masteryBonus: masteryBonus };
   };
 
   Level1SkyGarden.prototype.checkSwitchActivation = function (carpetHitbox, time) {
@@ -1649,6 +1777,13 @@
       this._drawWarningIndicators(ctx, time);
     }
 
+    // Draw Level 4 Energy Refill Orbs
+    for (i = 0; i < this.energyOrbs.length; i += 1) {
+      var eoItem = this.energyOrbs[i];
+      if (eoItem.collected || eoItem.x < -70 || eoItem.x > this.width + 70) continue;
+      this._drawEnergyOrb(ctx, eoItem, time);
+    }
+
     // Draw collectible crystals (Level 3: blue, purple & golden)
     for (i = 0; i < this.crystals.length; i += 1) {
       var crItem = this.crystals[i];
@@ -1867,6 +2002,60 @@
     var oa = time * 3.0 + cr.phase;
     ctx.fillStyle = '#ffffff';
     this._drawFourPointStar(ctx, Math.cos(oa) * 20 * s, Math.sin(oa) * 14 * s, 4.8 * s, time * 2);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawEnergyOrb = function (ctx, eo, time) {
+    var s = eo.scale;
+    var bobY = eo.y + Math.sin(time * 3.6 + eo.phase) * 6 * s;
+    var pulse = 0.9 + 0.1 * Math.sin(time * 5.4 + eo.phase);
+
+    ctx.save();
+    ctx.translate(eo.x, bobY);
+
+    // Radiant cyan-emerald aura halo
+    var halo = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, 42 * s * pulse);
+    halo.addColorStop(0, 'rgba(98, 255, 232, 0.85)');
+    halo.addColorStop(0.5, 'rgba(255, 226, 110, 0.34)');
+    halo.addColorStop(1, 'rgba(98, 255, 232, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42 * s * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Orbiting gold energy ring
+    ctx.save();
+    ctx.rotate(time * 2.1 + eo.phase);
+    ctx.strokeStyle = '#ffe585';
+    ctx.lineWidth = Math.max(1.4, 2.2 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 21 * s * pulse, 9 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing translucent energy sphere
+    var orbR = 14 * s * pulse;
+    var og = ctx.createRadialGradient(-orbR * 0.3, -orbR * 0.3, 2, 0, 0, orbR);
+    og.addColorStop(0, '#ffffff');
+    og.addColorStop(0.45, '#78ffe8');
+    og.addColorStop(1, '#128a9c');
+    ctx.fillStyle = og;
+    ctx.beginPath();
+    ctx.arc(0, 0, orbR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lightning bolt emblem inside orb
+    ctx.fillStyle = '#ffe878';
+    ctx.beginPath();
+    ctx.moveTo(2 * s, -8 * s);
+    ctx.lineTo(-4.5 * s, 1 * s);
+    ctx.lineTo(0.5 * s, 1 * s);
+    ctx.lineTo(-2 * s, 8 * s);
+    ctx.lineTo(5 * s, -1 * s);
+    ctx.lineTo(0, -1 * s);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.restore();
   };

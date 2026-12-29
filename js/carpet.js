@@ -30,6 +30,7 @@
     this.maxMagic = 100;
     this.magic = this.maxMagic;
     this.magicRechargeRate = 12;
+    this.limitedMagicMode = false;
     this.shieldCost = 45;
     this.shieldMaxDuration = 6.5;
     this.shieldMaxCooldown = 5.0;
@@ -124,6 +125,12 @@
 
   FlyingCarpet.prototype.addMagic = function (amount) {
     this.magic = clamp(this.magic + (amount || 0), 0, this.maxMagic);
+  };
+
+  FlyingCarpet.prototype.setLimitedMagicMode = function (enabled) {
+    this.limitedMagicMode = !!enabled;
+    // Level 4 uses slower passive recharge so Energy Refill Orbs & bonus coins matter!
+    this.magicRechargeRate = this.limitedMagicMode ? 3.5 : 12;
   };
 
   FlyingCarpet.prototype.canActivateShield = function () {

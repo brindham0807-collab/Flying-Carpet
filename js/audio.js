@@ -388,6 +388,27 @@
     }
   };
 
+  SoundEngine.prototype.playEnergyPickup = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var freqs = [587.33, 880.0, 1174.66];
+    for (var i = 0; i < freqs.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.035;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freqs[i], t);
+      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 1.18, t + 0.22);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.13, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    }
+  };
+
   SoundEngine.prototype.playShieldOn = function () {
     if (!this.enabled || !this.unlock()) return;
     var now = this.ctx.currentTime;

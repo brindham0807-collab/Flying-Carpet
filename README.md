@@ -2,27 +2,27 @@
 
 A 2D fantasy game built with **HTML5**, **CSS3**, and **JavaScript (Canvas 2D)**.
 
-## Features (Phases 1–18)
-- **Magical Switches & Locked Gates Puzzle in Level 4 (Phase 18)**:
-  - **2 linked switch-and-gate puzzles** (`GATE I` & `GATE II`) in **Level 4: Storm Kingdom** (**Levels 1–3 remain unaffected**).
-  - Fly near glowing proximity **Magical Switches** (`I` / `II`) to light up their runes (blazing emerald-gold halo, orbiting sparkles, dashed tether beam toward the linked gate, `+15` Magic Energy, `playSwitchOn()` SFX).
-  - Activating both required switches slides the heavy ornate **Locked Storm Gate** smoothly apart (`+150` bonus pts, `playGateOpen()` SFX, burst VFX); unactivated switches loop ahead and locked gates wait cleanly on the right so players are never soft-locked.
-  - Clear puzzle instructions in the Level 4 Intro Screen and live **`Gates 0 / 2`** HUD indicator.
-- **Lightning Obstacles in Level 4 (Phase 17)**, **Level 4: Storm Kingdom Environment & Intro Screen (Phase 16)**, **Level 3 Completion, Crystal Exit Portal & Level 4 Unlock (Phase 15)**, **Magic Shield Ability (Phase 14)**, **Crystal Collection System (Phase 13)**, **Rotating Gates & Narrow Paths (Phase 12)**, **Level 3: Crystal Cave (Phase 11)**, **Level 2 Completion & Level 3 Unlock (Phase 10)**, **Coins & Energy Boost (Phase 9)**, **Wind Mechanics (Phase 8)**, **Moving Obstacles (Phase 7)**, **Level 2: Windy Valley (Phase 6)**, **Level 1 Completion & Level 2 Unlock (Phase 5)**, **Stars, Scoring & Finish Portal (Phase 4)**, **Obstacles & 3 Lives (Phase 3)**, **Smooth Movement & Multi-Touch Controls (Phase 2)**, and **Menu/Settings/Audio (Phase 1)**.
+## Features (Phases 1–19)
+- **Energy & Health Management (Phase 19)**:
+  - Live **Health Bar** (`#hud-health-fill`, green → amber → coral-red) synced beside the **3 glowing hearts** (`#hud-lives`).
+  - **Limited Magic Energy Mode in Level 4**: passive Magic recharge drops from `12/s` (Levels 1–3) to **`3.5/s`** in **Storm Kingdom**, making tactical resource collection rewarding.
+  - **5 glowing Energy Refill Orbs** in Level 4: restore **`+35` Boost Energy** & **`+35` Magic Energy** + **`+75` pts** (plus **`+50` Full-Reserve Bonus** when both meters are `>= 85%`, and **`+200` Energy Mastery Bonus** upon grabbing all `5 / 5`!).
+  - Bonus coins in Level 4 restore **`+15` Boost Energy** AND **`+10` Magic Energy**; strict unique-ID duplicate protection.
+- **Magical Switches & Locked Gates (Phase 18)**, **Lightning Obstacles (Phase 17)**, **Level 4: Storm Kingdom Environment & Intro Screen (Phase 16)**, **Level 3 Completion, Crystal Exit Portal & Level 4 Unlock (Phase 15)**, **Magic Shield Ability (Phase 14)**, **Crystal Collection System (Phase 13)**, **Rotating Gates & Narrow Paths (Phase 12)**, **Level 3: Crystal Cave (Phase 11)**, **Level 2 Completion & Level 3 Unlock (Phase 10)**, **Coins & Energy Boost (Phase 9)**, **Wind Mechanics (Phase 8)**, **Moving Obstacles (Phase 7)**, **Level 2: Windy Valley (Phase 6)**, **Level 1 Completion & Level 2 Unlock (Phase 5)**, **Stars, Scoring & Finish Portal (Phase 4)**, **Obstacles & 3 Lives (Phase 3)**, **Smooth Movement & Multi-Touch Controls (Phase 2)**, and **Menu/Settings/Audio (Phase 1)**.
 
 ## Project Structure
 ```text
 Flying Carpet/
 ├── index.html        # App shell, 2x2 level selector, L2/L3/L4 intros, HUD & modals
 ├── css/
-│   └── styles.css    # Responsive fantasy UI, storm & puzzle styling, shield & wind HUD
+│   └── styles.css    # Responsive fantasy UI, health/energy/magic bars, storm & puzzle styling
 └── js/
     ├── config.js     # Themes (Sky Garden, Windy Valley, Crystal Cave, Storm Kingdom) & locks
-    ├── audio.js      # Procedural Web Audio chimes, switch, gate, lightning, shield & star SFX
+    ├── audio.js      # Procedural Web Audio chimes, energy, switch, gate, lightning & shield SFX
     ├── world.js      # Sky clouds, alpine mountains, waterfalls, crystal cave, castles & rain
-    ├── level1.js     # Levels 1–4 engine (switches, locked gates, lightning, wind & collectibles)
-    ├── carpet.js     # Flying carpet physics, Magic Shield, Energy/Boost, wind push & VFX
-    └── game.js       # Main loop, puzzle/victory/unlock logic & HUD bindings
+    ├── level1.js     # Levels 1–4 engine (orbs, switches, locked gates, lightning, wind & collectibles)
+    ├── carpet.js     # Flying carpet physics, limited magic mode, Shield, Energy/Boost & VFX
+    └── game.js       # Main loop, health/energy/magic/puzzle HUD & sequential unlock guards
 ```
 
 ## Controls

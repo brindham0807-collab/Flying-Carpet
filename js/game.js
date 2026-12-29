@@ -99,6 +99,7 @@
     this.elHud = document.getElementById('hud');
     this.elLevelText = document.getElementById('hud-level-text');
     this.elLives = document.getElementById('hud-lives');
+    this.elHealthFill = document.getElementById('hud-health-fill');
     this.elLivesPill = document.querySelector('.hud-lives-pill');
     this.elScore = document.getElementById('hud-score');
     this.elScorePill = document.querySelector('.hud-score-pill');
@@ -793,6 +794,12 @@
       void this.elLivesPill.offsetWidth;
       this.elLivesPill.classList.add('damage-pulse');
     }
+    if (this.elHealthFill) {
+      var hpPct = Math.max(0, Math.min(100, (this.lives / Math.max(1, this.maxLives)) * 100));
+      this.elHealthFill.style.width = hpPct.toFixed(0) + '%';
+      this.elHealthFill.classList.toggle('mid', this.lives === 2);
+      this.elHealthFill.classList.toggle('low', this.lives <= 1);
+    }
   };
 
   GameApp.prototype.handleObstacleHit = function (obs) {
@@ -1003,14 +1010,52 @@
     }
   };
 
+  GameApp.prototype.handleEnergyOrbsCollected = function (result) {
+    if (!result || !result.items || result.items.length === 0) return;
+    var bonus = 0;
+    for (var i = 0; i < result.items.length; i += 1) {
+      var item = result.items[i];
+      var highReserve = this.carpet.energy >= 85 && this.carpet.magic >= 85;
+      var pts = this.level.energyOrbPoints + (highReserve ? this.level.energyOrbFullBonus : 0);
+      bonus += pts;
+      this.carpet.addEnergy(35);
+      this.carpet.addMagic(35);
+      this.level.floatingTexts.push({
+        x: item.x,
+        y: item.y - 12,
+        text: highReserve ? 'FULL +' + pts + '!' : '+' + pts + ' & ENERGY',
+        life: 1.1,
+        color: '#9efff0'
+      });
+    }
+    this.score += bonus;
+    if (result.masteryBonus) {
+      this.score += this.level.energyMasteryBonus;
+    }
+    this.sound.playEnergyPickup();
+    this._updateEnergyUI();
+    this._updateMagicUI();
+    this._updateScoreAndProgressUI(false);
+    if (this.elScorePill) {
+      this.elScorePill.classList.remove('score-pulse');
+      void this.elScorePill.offsetWidth;
+      this.elScorePill.classList.add('score-pulse');
+    }
+  };
+
   GameApp.prototype.handleCoinsCollected = function (coins) {
     if (!coins || coins.length === 0) return;
     this.score += coins.length * this.level.coinPoints;
     this.carpet.addEnergy(coins.length * this.level.coinEnergyRestore);
+    if (this.currentLevel === 4) {
+      // Bonus coins restore Magic Energy in Level 4's limited-magic storm!
+      this.carpet.addMagic(coins.length * 10);
+    }
     this.sound.playCoin();
     this._updateCoinsUI(true);
     this._updateScoreAndProgressUI(false);
     this._updateEnergyUI();
+    this._updateMagicUI();
 
     if (this.elScorePill) {
       this.elScorePill.classList.remove('score-pulse');
@@ -1459,6 +1504,7 @@
     this._updatePuzzleUI();
     this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
+    this.carpet.setLimitedMagicMode(this.currentLevel === 4);
     this._updateEnergyUI();
     this._updateMagicUI();
     this._updateWindUI();
@@ -1704,6 +1750,10 @@
         var pickedCrystals = this.level.checkCrystalCollection(hitbox, this.world.time);
         if (pickedCrystals.items.length > 0) {
           this.handleCrystalsCollected(pickedCrystals);
+        }
+        var pickedOrbs = this.level.checkEnergyOrbCollection(hitbox, this.world.time);
+        if (pickedOrbs.items.length > 0) {
+          this.handleEnergyOrbsCollected(pickedOrbs);
         }
         var pickedCoins = this.level.checkCoinCollection(hitbox, this.world.time);
         if (pickedCoins.length > 0) {
