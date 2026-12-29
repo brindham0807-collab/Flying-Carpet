@@ -137,6 +137,17 @@
           </span>
           <span id="hud-energy-pct" class="hud-value hud-energy-pct">100%</span>
         </div>
+        <div id="hud-magic" class="hud-pill hud-magic-pill" aria-label="Magic shield energy">
+          <button id="btn-shield" type="button" class="shield-btn" title="Activate Magic Shield (E / Q)" aria-label="Activate Magic Shield">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2L4 5.5v5.6c0 5.1 3.4 9.8 8 10.9 4.6-1.1 8-5.8 8-10.9V5.5L12 2z" fill="currentColor"/>
+            </svg>
+            <span id="shield-status">Shield</span>
+          </button>
+          <span class="magic-track" aria-hidden="true">
+            <span id="hud-magic-fill" class="magic-fill"></span>
+          </span>
+        </div>
         <div id="hud-wind" class="hud-pill hud-wind-pill hidden" aria-label="Wind indicator">
           <span class="hud-label">Wind</span>
           <span class="wind-arrow-wrap" aria-hidden="true">
@@ -391,6 +402,7 @@
               <ul class="key-list">
                 <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>&uarr;</kbd><kbd>&larr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> &mdash; Smooth Up, Down, Left, Right flight</li>
                 <li><kbd>Space</kbd> / <kbd>Shift</kbd> &mdash; Golden star speed boost</li>
+                <li><kbd>E</kbd> / <kbd>Q</kbd> or <strong>Shield</strong> button &mdash; Magic Shield (blocks 1 hit)</li>
                 <li><kbd>Mouse Drag</kbd> &mdash; Smoothly follow the pointer</li>
                 <li><kbd>P</kbd> / <kbd>Esc</kbd> &mdash; Pause or close panels</li>
               </ul>

@@ -109,6 +109,10 @@
     this.elEnergyPill = document.getElementById('hud-energy');
     this.elEnergyFill = document.getElementById('hud-energy-fill');
     this.elEnergyPct = document.getElementById('hud-energy-pct');
+    this.elMagicPill = document.getElementById('hud-magic');
+    this.elBtnShield = document.getElementById('btn-shield');
+    this.elShieldStatus = document.getElementById('shield-status');
+    this.elMagicFill = document.getElementById('hud-magic-fill');
     this.elWindPill = document.getElementById('hud-wind');
     this.elWindArrow = document.getElementById('wind-arrow');
     this.elWindCalmDot = document.getElementById('wind-calm-dot');
@@ -241,6 +245,9 @@
     this._onClick('btn-hud-pause', function () {
       self.sound.playClick();
       self.pauseFlight();
+    });
+    this._onClick('btn-shield', function () {
+      self.tryActivateShield();
     });
 
     // Pause modal buttons
@@ -640,6 +647,11 @@
       return;
     }
 
+    if (isDown && this.mode === 'playing' && !inFormControl && (code === 'KeyE' || code === 'KeyQ' || key === 'e' || key === 'q')) {
+      this.tryActivateShield();
+      return;
+    }
+
     // Never leave keys stuck if released while paused/menu/in modals
     var norm = this._normalizeKey(e);
     if (!norm) return;
@@ -753,6 +765,16 @@
   GameApp.prototype.handleObstacleHit = function (obs) {
     if (!obs || this.mode !== 'playing' || this.carpet.isInvulnerable()) return;
 
+    // Magic Shield absorbs 1 full collision cleanly — ZERO lives lost!
+    if (this.carpet.shieldActive) {
+      this.level.markHit(obs);
+      this.carpet.breakShield(obs.x, obs.y);
+      this.shakeTimer = 0.22;
+      this.sound.playShieldBreak();
+      this._updateMagicUI();
+      return;
+    }
+
     this.level.markHit(obs);
     this.carpet.triggerHit(obs.x, obs.y);
     this.lives = Math.max(0, this.lives - 1);
@@ -802,6 +824,41 @@
     }
   };
 
+  GameApp.prototype.tryActivateShield = function () {
+    if (this.mode !== 'playing') return false;
+    if (this.carpet.activateShield()) {
+      this.sound.playShieldOn();
+      this._updateMagicUI();
+      return true;
+    }
+    this.sound.playLocked();
+    return false;
+  };
+
+  GameApp.prototype._updateMagicUI = function () {
+    if (!this.elMagicFill || !this.elBtnShield || !this.elShieldStatus || !this.elMagicPill) return;
+    var pct = Math.max(0, Math.min(100, (this.carpet.magic / Math.max(1, this.carpet.maxMagic)) * 100));
+    this.elMagicFill.style.width = pct.toFixed(0) + '%';
+
+    var active = this.carpet.shieldActive;
+    var cd = this.carpet.shieldCooldown;
+    var ready = this.carpet.canActivateShield();
+
+    this.elMagicPill.classList.toggle('shield-on', active);
+    this.elMagicPill.classList.toggle('shield-cooldown', !active && cd > 0);
+    this.elBtnShield.disabled = !active && !ready;
+
+    if (active) {
+      this.elShieldStatus.textContent = Math.ceil(this.carpet.shieldTimer) + 's';
+    } else if (cd > 0) {
+      this.elShieldStatus.textContent = Math.ceil(cd) + 's';
+    } else if (this.carpet.magic < this.carpet.shieldCost) {
+      this.elShieldStatus.textContent = Math.round(pct) + '%';
+    } else {
+      this.elShieldStatus.textContent = 'Shield';
+    }
+  };
+
   GameApp.prototype.handleCrystalsCollected = function (result) {
     if (!result || !result.items || result.items.length === 0) return;
     var gained = 0;
@@ -811,6 +868,7 @@
       lastKind = result.items[i].kind;
     }
     this.score += gained;
+    this.carpet.addMagic(result.items.length * 15);
     this.sound.playCrystal(lastKind);
 
     if (result.bonusAwarded) {
@@ -909,6 +967,7 @@
     if (!stars || stars.length === 0) return;
     var hadPortal = this.level.portalOpened && this.level.collectedStars - stars.length >= this.level.totalStars;
     this.score += stars.length * this.level.starPoints;
+    this.carpet.addMagic(stars.length * 10);
     this.sound.playStar(this.level.collectedStars);
     this._updateScoreAndProgressUI(true);
 
@@ -1247,6 +1306,7 @@
     this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this._updateEnergyUI();
+    this._updateMagicUI();
     this._updateWindUI();
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
@@ -1420,6 +1480,7 @@
       this.elHeading.textContent = this.carpet.getDirectionLabel();
     }
     this._updateEnergyUI();
+    this._updateMagicUI();
     this._updateWindUI();
   };
 

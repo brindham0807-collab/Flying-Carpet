@@ -25,6 +25,20 @@
     this.energyRechargeRate = 16;
     this.boostLocked = false;
     this.isBoosting = false;
+
+    // Special Magic Shield system (separate Magic Energy meter + 5s cooldown)
+    this.maxMagic = 100;
+    this.magic = this.maxMagic;
+    this.magicRechargeRate = 12;
+    this.shieldCost = 45;
+    this.shieldMaxDuration = 6.5;
+    this.shieldMaxCooldown = 5.0;
+    this.shieldActive = false;
+    this.shieldTimer = 0;
+    this.shieldCooldown = 0;
+    this.shieldRing = null;
+    this.shieldShards = [];
+
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -67,6 +81,12 @@
     this.energy = this.maxEnergy;
     this.boostLocked = false;
     this.isBoosting = false;
+    this.magic = this.maxMagic;
+    this.shieldActive = false;
+    this.shieldTimer = 0;
+    this.shieldCooldown = 0;
+    this.shieldRing = null;
+    this.shieldShards = [];
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -100,6 +120,60 @@
     if (this.boostLocked && this.energy >= 20) {
       this.boostLocked = false;
     }
+  };
+
+  FlyingCarpet.prototype.addMagic = function (amount) {
+    this.magic = clamp(this.magic + (amount || 0), 0, this.maxMagic);
+  };
+
+  FlyingCarpet.prototype.canActivateShield = function () {
+    return !this.shieldActive && this.shieldCooldown <= 0 && this.magic >= this.shieldCost;
+  };
+
+  FlyingCarpet.prototype.activateShield = function () {
+    if (!this.canActivateShield()) return false;
+    this.magic = Math.max(0, this.magic - this.shieldCost);
+    this.shieldActive = true;
+    this.shieldTimer = this.shieldMaxDuration;
+    // Soft activation ripple ring around carpet
+    this.shieldRing = { x: this.x, y: this.y, r: 24 * this.scale, life: 0.9, color: '#8efcff' };
+    return true;
+  };
+
+  FlyingCarpet.prototype.breakShield = function (obsX, obsY) {
+    if (!this.shieldActive) return false;
+    this.shieldActive = false;
+    this.shieldTimer = 0;
+    this.shieldCooldown = this.shieldMaxCooldown;
+    // Brief protective grace window so clusters never hit immediately after shield shatter
+    this.invulnTimer = Math.max(this.invulnTimer, 0.9);
+
+    // Gentle bounce recoil away from deflected obstacle
+    var dx = this.x - (typeof obsX === 'number' ? obsX : this.x + 40);
+    var dy = this.y - (typeof obsY === 'number' ? obsY : this.y);
+    var dist = Math.hypot(dx, dy) || 1;
+    this.vx = (dx / dist) * 180;
+    this.vy = (dy / dist) * 150;
+
+    // Dramatic turquoise-gold deflection shockwave ring + 20 energy shards
+    this.shieldRing = { x: this.x, y: this.y, r: 44 * this.scale, life: 1, color: '#7ef7ff' };
+    var colors = ['#9efcff', '#ffe066', '#ffffff', '#62d6ff'];
+    for (var i = 0; i < 20; i += 1) {
+      var angle = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.22;
+      var spd = 110 + Math.random() * 195;
+      this.shieldShards.push({
+        x: this.x + Math.cos(angle) * 32 * this.scale,
+        y: this.y + Math.sin(angle) * 24 * this.scale,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: 3.6 + Math.random() * 3.4,
+        life: 1,
+        decay: 1.5 + Math.random() * 0.85,
+        color: colors[i % colors.length],
+        spin: Math.random() * Math.PI * 2
+      });
+    }
+    return true;
   };
 
   FlyingCarpet.prototype.triggerHit = function (obsX, obsY) {
@@ -400,6 +474,44 @@
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.hitShakeTimer > 0) this.hitShakeTimer = Math.max(0, this.hitShakeTimer - dt);
 
+    // Update Magic Shield duration, cooldown & passive recharge
+    if (mode === 'playing') {
+      if (this.shieldActive) {
+        this.shieldTimer -= dt;
+        if (this.shieldTimer <= 0) {
+          this.shieldActive = false;
+          this.shieldTimer = 0;
+          this.shieldCooldown = this.shieldMaxCooldown;
+        }
+      } else {
+        if (this.shieldCooldown > 0) {
+          this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
+        }
+        this.magic = Math.min(this.maxMagic, this.magic + this.magicRechargeRate * dt);
+      }
+    }
+
+    if (this.shieldRing) {
+      this.shieldRing.x = this.x;
+      this.shieldRing.y = this.y;
+      this.shieldRing.r += 175 * this.scale * dt;
+      this.shieldRing.life -= dt * 2.2;
+      if (this.shieldRing.life <= 0) this.shieldRing = null;
+    }
+
+    for (var ss = this.shieldShards.length - 1; ss >= 0; ss -= 1) {
+      var sh = this.shieldShards[ss];
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.vx *= Math.exp(-3.0 * dt);
+      sh.vy *= Math.exp(-3.0 * dt);
+      sh.life -= sh.decay * dt;
+      sh.spin += dt * 4.5;
+      if (sh.life <= 0) {
+        this.shieldShards.splice(ss, 1);
+      }
+    }
+
     if (this.hitRing) {
       this.hitRing.r += 165 * this.scale * dt;
       this.hitRing.life -= dt * 2.4;
@@ -643,7 +755,35 @@
 
     ctx.restore();
 
-    // 4. Impact shockwave ring & sparks drawn in world coordinates above carpet
+    // 3b. Active glowing Magic Shield energy dome + orbiting arcane rune arcs
+    if (this.shieldActive) {
+      this._drawMagicShield(ctx, s);
+    }
+
+    // 4. Shield activation / shatter shockwave ring & sparks
+    if (this.shieldRing) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, this.shieldRing.life);
+      ctx.strokeStyle = this.shieldRing.color || '#7ef7ff';
+      ctx.lineWidth = Math.max(1.5, 5.5 * this.shieldRing.life * s);
+      ctx.beginPath();
+      ctx.ellipse(this.shieldRing.x, this.shieldRing.y, this.shieldRing.r * 1.25, this.shieldRing.r * 0.85, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (this.shieldShards.length > 0) {
+      ctx.save();
+      for (var ss = 0; ss < this.shieldShards.length; ss += 1) {
+        var sh = this.shieldShards[ss];
+        ctx.globalAlpha = Math.max(0, sh.life);
+        ctx.fillStyle = sh.color;
+        this._drawFourPointStar(ctx, sh.x, sh.y, sh.size * sh.life * 1.5, sh.spin);
+      }
+      ctx.restore();
+    }
+
+    // 5. Impact shockwave ring & sparks drawn in world coordinates above carpet
     if (this.hitRing) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, this.hitRing.life);
@@ -665,6 +805,65 @@
       }
       ctx.restore();
     }
+  };
+
+  FlyingCarpet.prototype._drawMagicShield = function (ctx, s) {
+    // Gentle blink fade warning when < 1.5s remain
+    var expireBlink = this.shieldTimer < 1.5 ? (0.55 + 0.45 * Math.sin(this.time * 20)) : 1;
+    var breathe = 1 + 0.035 * Math.sin(this.time * 4.8);
+    var rx = 92 * s * breathe;
+    var ry = 46 * s * breathe;
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.globalAlpha = expireBlink;
+
+    // Soft outer glowing halo
+    var halo = ctx.createRadialGradient(0, 0, ry * 0.45, 0, 0, rx * 1.24);
+    halo.addColorStop(0, 'rgba(110, 240, 255, 0.05)');
+    halo.addColorStop(0.68, 'rgba(110, 240, 255, 0.28)');
+    halo.addColorStop(0.88, 'rgba(255, 224, 128, 0.26)');
+    halo.addColorStop(1, 'rgba(110, 240, 255, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 1.24, ry * 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Translucent Fresnel-style protective bubble fill
+    var dome = ctx.createRadialGradient(-rx * 0.22, -ry * 0.3, 6 * s, 0, 0, rx);
+    dome.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+    dome.addColorStop(0.6, 'rgba(98, 232, 255, 0.14)');
+    dome.addColorStop(1, 'rgba(180, 122, 255, 0.34)');
+    ctx.fillStyle = dome;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing perimeter rim
+    ctx.strokeStyle = '#8efcff';
+    ctx.lineWidth = Math.max(2, 3.0 * s);
+    ctx.stroke();
+
+    // Rotating arcane dashed rune ring
+    ctx.save();
+    ctx.strokeStyle = '#ffe58f';
+    ctx.lineWidth = Math.max(1.4, 2.1 * s);
+    ctx.setLineDash([9 * s, 11 * s]);
+    ctx.lineDashOffset = -this.time * 42;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 1.07, ry * 1.12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Two orbiting shield sentinel sparkle stars
+    for (var i = 0; i < 2; i += 1) {
+      var a = this.time * 2.8 + i * Math.PI;
+      ctx.fillStyle = i === 0 ? '#fff5be' : '#9efcff';
+      this._drawFourPointStar(ctx, Math.cos(a) * rx, Math.sin(a) * ry, 7 * s, this.time * 3);
+    }
+
+    ctx.restore();
   };
 
   FlyingCarpet.prototype._drawTassels = function (ctx, edgeX, topY, botY, dir, style) {
