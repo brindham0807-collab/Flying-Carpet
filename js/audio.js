@@ -231,6 +231,77 @@
     }
   };
 
+  SoundEngine.prototype.playStar = function (collectedCount) {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    // Ascending pentatonic sparkle that rises slightly with each star (1..5)
+    var baseFreqs = [587.33, 659.25, 783.99, 880.0, 1046.5];
+    var idx = Math.max(0, Math.min(baseFreqs.length - 1, (collectedCount || 1) - 1));
+    var f1 = baseFreqs[idx];
+    var f2 = f1 * 1.5;
+
+    var tones = [
+      { freq: f1, delay: 0, dur: 0.34, vol: 0.18, type: 'triangle' },
+      { freq: f2, delay: 0.055, dur: 0.42, vol: 0.14, type: 'sine' },
+      { freq: f1 * 2, delay: 0.1, dur: 0.38, vol: 0.09, type: 'sine' }
+    ];
+    for (var i = 0; i < tones.length; i += 1) {
+      var tn = tones[i];
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + tn.delay;
+      osc.type = tn.type;
+      osc.frequency.setValueAtTime(tn.freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(tn.vol, t + 0.014);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + tn.dur);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + tn.dur + 0.04);
+    }
+  };
+
+  SoundEngine.prototype.playPortalOpen = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var chord = [392.0, 493.88, 587.33, 783.99, 987.77];
+    for (var i = 0; i < chord.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.065;
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(chord[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 1.0);
+    }
+  };
+
+  SoundEngine.prototype.playVictory = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    for (var i = 0; i < fanfare.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.095;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(fanfare[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.72);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.76);
+    }
+  };
+
   SoundEngine.prototype.dispose = function () {
     if (this.chordTimer) {
       global.clearInterval(this.chordTimer);

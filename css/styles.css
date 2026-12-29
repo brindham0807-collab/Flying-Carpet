@@ -366,6 +366,83 @@ input {
   animation: lifePulse 0.38s ease;
 }
 
+.hud-score-pill.score-pulse,
+.hud-progress-pill.score-pulse {
+  animation: scorePop 0.32s ease;
+}
+
+@keyframes scorePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.1); border-color: rgba(255, 224, 120, 0.95); }
+  100% { transform: scale(1); }
+}
+
+.progress-track {
+  display: inline-block;
+  width: 58px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 224, 138, 0.25);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffe066, #ffae3d);
+  box-shadow: 0 0 8px rgba(255, 214, 102, 0.65);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+}
+
+.hud-progress-pill.portal-ready {
+  border-color: rgba(130, 248, 255, 0.85);
+  box-shadow: 0 0 18px rgba(110, 238, 255, 0.42);
+}
+
+.hud-progress-pill.portal-ready .progress-fill {
+  background: linear-gradient(90deg, #7ef7ff, #ffd66b);
+}
+
+.portal-banner {
+  position: absolute;
+  top: calc(74px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  max-width: min(92vw, 480px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fffdf0;
+  background: linear-gradient(135deg, rgba(34, 84, 132, 0.84), rgba(92, 54, 152, 0.84));
+  border: 1.5px solid rgba(152, 245, 255, 0.78);
+  box-shadow: 0 10px 28px rgba(22, 18, 62, 0.42), 0 0 22px rgba(126, 244, 255, 0.35);
+  pointer-events: none;
+  animation: fadeInDown 0.35s ease;
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.complete-title {
+  background: linear-gradient(180deg, #fffdf2 0%, #9efcff 55%, #ffd970 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.stats-grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @keyframes lifePulse {
   0% { transform: scale(1); border-color: rgba(255, 100, 100, 0.9); }
   45% { transform: scale(1.08); border-color: rgba(255, 100, 100, 0.95); }
@@ -899,10 +976,21 @@ kbd {
   }
 
   .hud-level-pill,
+  .hud-avoided-pill,
   .hud-altitude-pill,
   .hud-speed-pill,
   .hud-heading-pill {
     display: none;
+  }
+
+  .progress-track {
+    width: 38px;
+  }
+
+  .hud-pill {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    gap: 5px;
   }
 
   .setting-row {

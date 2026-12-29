@@ -2,32 +2,51 @@
 (function (global) {
   'use strict';
 
+  var STAR_COUNT = 5;
+  var STAR_POINTS = 100;
+
   // Curated Level 1: Sky Garden obstacle course blueprint.
   // Each obstacle stays stationary at its fixed sky altitude (yRatio) as the carpet flies past.
-  // Guaranteed fair flight corridors exist around every obstacle on both desktop and mobile!
   var LEVEL1_PATTERN = [
     { gapX: 0, type: 'cloud', yRatio: 0.30, size: 1.0 },
-    { gapX: 330, type: 'rock', yRatio: 0.68, size: 1.05 },
-    { gapX: 340, type: 'island', yRatio: 0.38, size: 0.96 },
-    { gapX: 370, type: 'cloud', yRatio: 0.74, size: 1.08 },
-    { gapX: 340, type: 'rock', yRatio: 0.28, size: 1.0 },
-    { gapX: 360, type: 'island', yRatio: 0.66, size: 1.05 },
-    { gapX: 380, type: 'cloud', yRatio: 0.48, size: 1.02 },
-    { gapX: 350, type: 'rock', yRatio: 0.22, size: 0.96 },
-    { gapX: 330, type: 'island', yRatio: 0.72, size: 0.98 },
+    { gapX: 340, type: 'rock', yRatio: 0.68, size: 1.04 },
+    { gapX: 350, type: 'island', yRatio: 0.36, size: 0.95 },
+    { gapX: 380, type: 'cloud', yRatio: 0.74, size: 1.06 },
+    { gapX: 350, type: 'rock', yRatio: 0.28, size: 1.0 },
+    { gapX: 370, type: 'island', yRatio: 0.68, size: 1.04 },
+    { gapX: 390, type: 'cloud', yRatio: 0.46, size: 1.0 },
+    { gapX: 350, type: 'rock', yRatio: 0.22, size: 0.95 },
+    { gapX: 340, type: 'island', yRatio: 0.72, size: 0.98 },
     { gapX: 360, type: 'cloud', yRatio: 0.24, size: 0.98 },
-    { gapX: 360, type: 'rock', yRatio: 0.56, size: 1.1 },
+    { gapX: 360, type: 'rock', yRatio: 0.56, size: 1.08 },
     { gapX: 380, type: 'island', yRatio: 0.30, size: 1.0 }
+  ];
+
+  // Safe corridor placements for the 5 glowing collectible stars
+  var STAR_BLUEPRINT = [
+    { offsetX: 0.65, yRatio: 0.68 },   // Opposite the first upper storm cloud
+    { offsetX: 1.25, yRatio: 0.30 },   // Above the second lower sky rock
+    { offsetX: 1.85, yRatio: 0.72 },   // Beneath the third upper island
+    { offsetX: 2.50, yRatio: 0.30 },   // Above the fourth lower cloud
+    { offsetX: 3.15, yRatio: 0.66 }    // Opposite the fifth upper sky rock
   ];
 
   function Level1SkyGarden(width, height, insets) {
     this.width = Math.max(320, width || 1280);
     this.height = Math.max(240, height || 720);
     this.insets = insets || { top: 68, right: 8, bottom: 18, left: 8 };
+    this.totalStars = STAR_COUNT;
+    this.starPoints = STAR_POINTS;
     this.obstacles = [];
+    this.stars = [];
+    this.starBursts = [];
+    this.floatingTexts = [];
+    this.portal = null;
+    this.portalOpened = false;
     this.nextId = 1;
     this.patternIndex = 0;
     this.avoidedCount = 0;
+    this.collectedStars = 0;
     this.distance = 0;
     this.baseScrollSpeed = 148;
     this.reset(this.width, this.height, this.insets);
@@ -38,8 +57,8 @@
   };
 
   Level1SkyGarden.prototype._getPlayableSpan = function () {
-    var top = Math.max(68, (this.insets.top || 68) + 28);
-    var bottom = Math.max(top + 180, this.height - Math.max(46, (this.insets.bottom || 18) + 32));
+    var top = Math.max(72, (this.insets.top || 68) + 30);
+    var bottom = Math.max(top + 180, this.height - Math.max(46, (this.insets.bottom || 18) + 34));
     return { top: top, bottom: bottom, span: Math.max(180, bottom - top) };
   };
 
@@ -71,7 +90,6 @@
 
   Level1SkyGarden.prototype._buildColliders = function (obs) {
     var s = obs.scale;
-    // Forgiving inner hitboxes aligned directly to the drawn obstacle shapes
     if (obs.type === 'cloud') {
       obs.width = 142 * s;
       obs.height = 76 * s;
@@ -88,7 +106,6 @@
         { ox: 0, oy: 24 * s, r: 19 * s }
       ];
     } else {
-      // 'island' — lush Sky Garden floating islet
       obs.width = 166 * s;
       obs.height = 106 * s;
       obs.colliders = [
@@ -100,17 +117,43 @@
     }
   };
 
+  Level1SkyGarden.prototype._buildStars = function () {
+    this.stars = [];
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.84, 520);
+    var spacing = this.width < 640 ? 290 : 410;
+
+    for (var i = 0; i < STAR_COUNT; i += 1) {
+      var bp = STAR_BLUEPRINT[i];
+      this.stars.push({
+        id: i + 1,
+        x: firstX + i * spacing,
+        y: play.top + play.span * bp.yRatio,
+        yRatio: bp.yRatio,
+        r: 28 * s,
+        scale: s,
+        collected: false,
+        phase: i * 1.15
+      });
+    }
+  };
+
   Level1SkyGarden.prototype.reset = function (width, height, insets) {
     this.width = Math.max(320, width || this.width);
     this.height = Math.max(240, height || this.height);
     if (insets) this.insets = insets;
     this.obstacles = [];
+    this.starBursts = [];
+    this.floatingTexts = [];
+    this.portal = null;
+    this.portalOpened = false;
     this.nextId = 1;
     this.patternIndex = 0;
     this.avoidedCount = 0;
+    this.collectedStars = 0;
     this.distance = 0;
 
-    // Give the player a comfortable clear runway before the first obstacle enters
     var spawnX = Math.max(this.width * 0.96, this.width + 80);
     var spacingMul = this.width < 640 ? 0.88 : 1.04;
     for (var i = 0; i < 6; i += 1) {
@@ -119,6 +162,8 @@
       if (i > 0) spawnX += def.gapX * spacingMul;
       this.obstacles.push(this._createObstacle(def, spawnX));
     }
+
+    this._buildStars();
   };
 
   Level1SkyGarden.prototype.resize = function (width, height, insets) {
@@ -128,12 +173,54 @@
     if (insets) this.insets = insets;
     var sx = this.width / prevW;
     var play = this._getPlayableSpan();
-    for (var i = 0; i < this.obstacles.length; i += 1) {
+    var s = this._getScale();
+    var i;
+
+    for (i = 0; i < this.obstacles.length; i += 1) {
       var obs = this.obstacles[i];
       obs.x *= sx;
       obs.y = play.top + play.span * obs.yRatio;
-      obs.scale = this._getScale() * obs.size;
+      obs.scale = s * obs.size;
       this._buildColliders(obs);
+    }
+
+    for (i = 0; i < this.stars.length; i += 1) {
+      var st = this.stars[i];
+      st.x *= sx;
+      st.y = play.top + play.span * st.yRatio;
+      st.scale = s;
+      st.r = 28 * s;
+    }
+
+    if (this.portal) {
+      this.portal.x *= sx;
+      this.portal.y = play.top + play.span * 0.5;
+      this.portal.scale = s;
+      this.portal.r = 56 * s;
+    }
+  };
+
+  Level1SkyGarden.prototype.spawnPortal = function () {
+    if (this.portalOpened) return;
+    this.portalOpened = true;
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var px = this.width + 130 * s;
+
+    this.portal = {
+      x: px,
+      y: play.top + play.span * 0.5,
+      scale: s,
+      r: 56 * s,
+      entered: false,
+      pulse: 0
+    };
+
+    // Clear any obstacle near the portal zone so the player has a joyful unobstructed finish!
+    for (var i = this.obstacles.length - 1; i >= 0; i -= 1) {
+      if (this.obstacles[i].x > this.width * 0.55) {
+        this.obstacles.splice(i, 1);
+      }
     }
   };
 
@@ -142,8 +229,10 @@
     this.distance += speed * dt;
     var spacingMul = this.width < 640 ? 0.88 : 1.04;
     var rightmostX = this.width;
-    var i, obs;
+    var play = this._getPlayableSpan();
+    var i, obs, st;
 
+    // 1. Update stationary obstacles (only scrolling horizontally with the flight)
     for (i = 0; i < this.obstacles.length; i += 1) {
       obs = this.obstacles[i];
       obs.x -= speed * dt;
@@ -159,21 +248,80 @@
       }
     }
 
-    // Recycle scrolled-off obstacles seamlessly into the next Sky Garden wave
+    // Recycle obstacles only while portal is NOT active so the Finish Portal stays grand and fair
     for (i = this.obstacles.length - 1; i >= 0; i -= 1) {
       obs = this.obstacles[i];
       if (obs.x < -obs.width * 1.2) {
         this.obstacles.splice(i, 1);
-        var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
-        this.patternIndex += 1;
-        var nextX = Math.max(this.width + 120, rightmostX + Math.max(300, def.gapX) * spacingMul);
-        this.obstacles.push(this._createObstacle(def, nextX));
-        rightmostX = nextX;
+        if (!this.portalOpened) {
+          var def = LEVEL1_PATTERN[this.patternIndex % LEVEL1_PATTERN.length];
+          this.patternIndex += 1;
+          var nextX = Math.max(this.width + 120, rightmostX + Math.max(310, def.gapX) * spacingMul);
+          this.obstacles.push(this._createObstacle(def, nextX));
+          rightmostX = nextX;
+        }
+      }
+    }
+
+    // 2. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
+    var rightmostStarX = this.width + 60;
+    for (i = 0; i < this.stars.length; i += 1) {
+      st = this.stars[i];
+      if (!st.collected && st.x > rightmostStarX) {
+        rightmostStarX = st.x;
+      }
+    }
+
+    for (i = 0; i < this.stars.length; i += 1) {
+      st = this.stars[i];
+      if (st.collected) continue;
+      st.x -= speed * dt;
+      if (st.x < -64) {
+        st.x = Math.max(this.width + 140, rightmostStarX + 340);
+        st.y = play.top + play.span * st.yRatio;
+        rightmostStarX = st.x;
+      }
+    }
+
+    // 3. Update Finish Portal once all 5 stars are collected
+    if (this.portal && !this.portal.entered) {
+      this.portal.pulse += dt * 3.2;
+      this.portal.x -= speed * 0.92 * dt;
+      // Gently hover near center-right if player wants to fly right into it (never lost off-screen!)
+      var targetStopX = this.width * 0.78;
+      if (this.portal.x < targetStopX) {
+        this.portal.x = targetStopX;
+      }
+    }
+
+    // 4. Update star collection burst VFX & floating +100 popups
+    for (i = this.starBursts.length - 1; i >= 0; i -= 1) {
+      var b = this.starBursts[i];
+      b.life -= b.decay * dt;
+      b.ringR += 135 * b.scale * dt;
+      for (var pIdx = 0; pIdx < b.shards.length; pIdx += 1) {
+        var sh = b.shards[pIdx];
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.vx *= Math.exp(-3.0 * dt);
+        sh.vy *= Math.exp(-3.0 * dt);
+        sh.spin += dt * 4.5;
+      }
+      if (b.life <= 0) {
+        this.starBursts.splice(i, 1);
+      }
+    }
+
+    for (i = this.floatingTexts.length - 1; i >= 0; i -= 1) {
+      var ft = this.floatingTexts[i];
+      ft.y -= 58 * dt;
+      ft.life -= dt * 1.15;
+      if (ft.life <= 0) {
+        this.floatingTexts.splice(i, 1);
       }
     }
   };
 
-  // Circle-vs-circle forgiving collision check between carpet core hitbox and obstacle shapes
   Level1SkyGarden.prototype.checkCollision = function (carpetHitbox) {
     if (!carpetHitbox) return null;
     var cx = carpetHitbox.x;
@@ -183,7 +331,6 @@
     for (var i = 0; i < this.obstacles.length; i += 1) {
       var obs = this.obstacles[i];
       if (obs.hit) continue;
-      // Fast horizontal broad-phase rejection
       if (Math.abs(obs.x - cx) > obs.width * 0.65 + cr) continue;
 
       for (var j = 0; j < obs.colliders.length; j += 1) {
@@ -199,6 +346,82 @@
     return null;
   };
 
+  Level1SkyGarden.prototype.checkStarCollection = function (carpetHitbox, time) {
+    if (!carpetHitbox) return [];
+    var collectedNow = [];
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.stars.length; i += 1) {
+      var st = this.stars[i];
+      if (st.collected) continue;
+      var bobY = st.y + Math.sin((time || 0) * 3.1 + st.phase) * 7 * st.scale;
+      var dx = st.x - cx;
+      var dy = bobY - cy;
+      var pickR = st.r + cr + 10;
+      if (dx * dx + dy * dy <= pickR * pickR) {
+        st.collected = true;
+        this.collectedStars += 1;
+        this._spawnStarBurst(st.x, bobY, st.scale);
+        this.floatingTexts.push({
+          x: st.x,
+          y: bobY - 12,
+          text: '+' + this.starPoints,
+          life: 1
+        });
+        collectedNow.push(st);
+      }
+    }
+
+    if (this.collectedStars >= this.totalStars && !this.portalOpened) {
+      this.spawnPortal();
+    }
+
+    return collectedNow;
+  };
+
+  Level1SkyGarden.prototype.checkPortalEntry = function (carpetHitbox) {
+    if (!this.portal || this.portal.entered || !carpetHitbox) return false;
+    var dx = this.portal.x - carpetHitbox.x;
+    var dy = this.portal.y - carpetHitbox.y;
+    var entryR = this.portal.r + carpetHitbox.r * 0.65;
+    if (dx * dx + dy * dy <= entryR * entryR) {
+      this.portal.entered = true;
+      this._spawnStarBurst(this.portal.x, this.portal.y, this.portal.scale * 1.4);
+      return true;
+    }
+    return false;
+  };
+
+  Level1SkyGarden.prototype._spawnStarBurst = function (x, y, scale) {
+    var s = scale || 1;
+    var shards = [];
+    var colors = ['#fff9d1', '#ffd65c', '#ffae3d', '#9efcff'];
+    for (var i = 0; i < 14; i += 1) {
+      var angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.2;
+      var spd = (75 + Math.random() * 145) * s;
+      shards.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: (4 + Math.random() * 3.5) * s,
+        color: colors[i % colors.length],
+        spin: Math.random() * Math.PI * 2
+      });
+    }
+    this.starBursts.push({
+      x: x,
+      y: y,
+      scale: s,
+      ringR: 12 * s,
+      life: 1,
+      decay: 1.55,
+      shards: shards
+    });
+  };
+
   Level1SkyGarden.prototype.markHit = function (obs) {
     if (!obs) return;
     obs.hit = true;
@@ -206,7 +429,9 @@
   };
 
   Level1SkyGarden.prototype.draw = function (ctx, time) {
-    for (var i = 0; i < this.obstacles.length; i += 1) {
+    var i;
+    // Draw stationary obstacles
+    for (i = 0; i < this.obstacles.length; i += 1) {
       var obs = this.obstacles[i];
       if (obs.x < -obs.width || obs.x > this.width + obs.width) continue;
       ctx.save();
@@ -220,13 +445,227 @@
       }
       ctx.restore();
     }
+
+    // Draw glowing collectible stars
+    for (i = 0; i < this.stars.length; i += 1) {
+      var st = this.stars[i];
+      if (st.collected || st.x < -80 || st.x > this.width + 80) continue;
+      this._drawStar(ctx, st, time);
+    }
+
+    // Draw swirling Finish Portal once unlocked
+    if (this.portal) {
+      this._drawPortal(ctx, this.portal, time);
+    }
+
+    // Draw star collection burst VFX
+    for (i = 0; i < this.starBursts.length; i += 1) {
+      var b = this.starBursts[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.strokeStyle = '#ffe582';
+      ctx.lineWidth = Math.max(1.5, 4.5 * b.life * b.scale);
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (var p = 0; p < b.shards.length; p += 1) {
+        var sh = b.shards[p];
+        ctx.fillStyle = sh.color;
+        this._drawFourPointStar(ctx, sh.x, sh.y, sh.size * b.life, sh.spin);
+      }
+      ctx.restore();
+    }
+
+    // Draw floating +100 score popups
+    for (i = 0; i < this.floatingTexts.length; i += 1) {
+      var ft = this.floatingTexts[i];
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = 'bold 20px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(42, 22, 6, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = '#fff3b0';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  };
+
+  Level1SkyGarden.prototype._drawStar = function (ctx, st, time) {
+    var s = st.scale;
+    var bobY = st.y + Math.sin(time * 3.1 + st.phase) * 7 * s;
+    var pulse = 0.88 + 0.12 * Math.sin(time * 5 + st.phase);
+    var rOuter = 20 * s * pulse;
+    var rInner = rOuter * 0.46;
+
+    ctx.save();
+    ctx.translate(st.x, bobY);
+
+    // Warm radiant golden outer halo
+    var halo = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, 52 * s * pulse);
+    halo.addColorStop(0, 'rgba(255, 244, 175, 0.85)');
+    halo.addColorStop(0.45, 'rgba(255, 204, 72, 0.42)');
+    halo.addColorStop(1, 'rgba(255, 196, 60, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 52 * s * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soft rotating sparkle rays
+    ctx.save();
+    ctx.rotate(time * 0.85 + st.phase);
+    ctx.strokeStyle = 'rgba(255, 246, 196, 0.52)';
+    ctx.lineWidth = Math.max(1.2, 2.2 * s);
+    ctx.lineCap = 'round';
+    for (var ray = 0; ray < 4; ray += 1) {
+      ctx.rotate(Math.PI * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(0, -30 * s * pulse);
+      ctx.lineTo(0, -20 * s * pulse);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Main glowing 5-point star silhouette
+    ctx.save();
+    ctx.rotate(Math.sin(time * 2.1 + st.phase) * 0.16);
+    ctx.beginPath();
+    for (var i = 0; i < 10; i += 1) {
+      var rad = i % 2 === 0 ? rOuter : rInner;
+      var angle = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      var px = Math.cos(angle) * rad;
+      var py = Math.sin(angle) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+
+    var grad = ctx.createLinearGradient(0, -rOuter, 0, rOuter);
+    grad.addColorStop(0, '#fffdf0');
+    grad.addColorStop(0.45, '#ffe066');
+    grad.addColorStop(1, '#e8961c');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.strokeStyle = '#fff5cf';
+    ctx.lineWidth = Math.max(1.2, 2 * s);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // Orbiting tiny sparkle dot
+    var orbAngle = time * 2.8 + st.phase;
+    ctx.fillStyle = '#ffffff';
+    this._drawFourPointStar(ctx, Math.cos(orbAngle) * 26 * s, Math.sin(orbAngle) * 14 * s, 5 * s, time * 2);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawPortal = function (ctx, portal, time) {
+    var s = portal.scale;
+    var rx = 44 * s;
+    var ry = 74 * s;
+    var pulse = 1 + 0.05 * Math.sin(time * 4.5);
+
+    ctx.save();
+    ctx.translate(portal.x, portal.y);
+
+    // Radiant celestial outer aura
+    var aura = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, 120 * s * pulse);
+    aura.addColorStop(0, 'rgba(130, 248, 255, 0.72)');
+    aura.addColorStop(0.45, 'rgba(168, 120, 255, 0.36)');
+    aura.addColorStop(1, 'rgba(168, 120, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 96 * s * pulse, 122 * s * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swirling inner vortex ellipse
+    var vortex = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, ry);
+    vortex.addColorStop(0, '#ffffff');
+    vortex.addColorStop(0.32, '#8ef7ff');
+    vortex.addColorStop(0.68, '#7a52ff');
+    vortex.addColorStop(1, '#311a7a');
+    ctx.fillStyle = vortex;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated inner swirl arcs
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 252, 230, 0.55)';
+    ctx.lineWidth = Math.max(1.8, 3 * s);
+    ctx.lineCap = 'round';
+    for (var ring = 0; ring < 3; ring += 1) {
+      var aStart = time * (2.6 - ring * 0.5) + ring * 2.1;
+      var rr = (14 + ring * 16) * s;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rr * 0.62, rr, 0, aStart, aStart + Math.PI * 1.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Ornate golden celestial archway ring
+    ctx.strokeStyle = '#ffd970';
+    ctx.lineWidth = Math.max(4, 7.5 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fff5cc';
+    ctx.lineWidth = Math.max(1.4, 2.2 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx + 5 * s, ry + 5 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Orbiting starlight runes around the portal arch
+    for (var g = 0; g < 6; g += 1) {
+      var ga = time * 1.8 + (g * Math.PI * 2) / 6;
+      var gx = Math.cos(ga) * (rx + 12 * s);
+      var gy = Math.sin(ga) * (ry + 10 * s);
+      ctx.fillStyle = g % 2 === 0 ? '#fff6c2' : '#9efcff';
+      this._drawFourPointStar(ctx, gx, gy, 7.5 * s, time * 2 + g);
+    }
+
+    // Floating badge label above portal
+    ctx.font = 'bold ' + Math.round(13 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff7c7';
+    ctx.strokeStyle = 'rgba(26, 20, 56, 0.8)';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText('FINISH PORTAL', 0, -ry - 18 * s);
+    ctx.fillText('FINISH PORTAL', 0, -ry - 18 * s);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawFourPointStar = function (ctx, x, y, r, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle || 0);
+    ctx.beginPath();
+    var inner = r * 0.34;
+    for (var i = 0; i < 8; i += 1) {
+      var rad = i % 2 === 0 ? r : inner;
+      var a = (i * Math.PI) / 4;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   };
 
   Level1SkyGarden.prototype._drawStormCloud = function (ctx, obs, time) {
     var s = obs.scale;
     var flash = obs.hitFlash;
 
-    // Subtle warning mist halo so players spot hazard cloud immediately
     var glow = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, 74 * s);
     glow.addColorStop(0, flash > 0 ? 'rgba(255, 115, 95, 0.45)' : 'rgba(62, 58, 108, 0.28)');
     glow.addColorStop(1, 'rgba(62, 58, 108, 0)');
@@ -243,7 +682,6 @@
       { x: 0, y: 12 * s, r: 29 * s }
     ];
 
-    // Dark thunderhead underside
     ctx.fillStyle = flash > 0 ? '#9c4355' : '#3a3b61';
     ctx.beginPath();
     for (var i = 0; i < puffs.length; i += 1) {
@@ -252,7 +690,6 @@
     }
     ctx.fill();
 
-    // Stormy mid slate-purple cloud body
     ctx.fillStyle = flash > 0 ? '#d96973' : '#585c8a';
     ctx.beginPath();
     for (i = 0; i < puffs.length; i += 1) {
@@ -261,14 +698,12 @@
     }
     ctx.fill();
 
-    // Crisp rim highlight for clear silhouette readability
     ctx.fillStyle = flash > 0 ? '#ffd0c7' : '#8d92bd';
     ctx.beginPath();
     ctx.arc(-16 * s, -17 * s, 21 * s, 0, Math.PI * 2);
     ctx.arc(14 * s, -15 * s, 20 * s, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gentle crackling amber spark inside the storm cloud
     var sparkPulse = Math.sin(time * 5.2 + obs.seed);
     if (sparkPulse > 0.35 || flash > 0.2) {
       ctx.strokeStyle = '#ffd966';
@@ -288,7 +723,6 @@
     var s = obs.scale;
     var flash = obs.hitFlash;
 
-    // Grounded soft shadow aura
     var aura = ctx.createRadialGradient(0, 0, 8 * s, 0, 0, 56 * s);
     aura.addColorStop(0, flash > 0 ? 'rgba(255, 110, 90, 0.45)' : 'rgba(54, 42, 64, 0.25)');
     aura.addColorStop(1, 'rgba(54, 42, 64, 0)');
@@ -297,7 +731,6 @@
     ctx.arc(0, 4 * s, 56 * s, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sculpted jagged boulder body
     ctx.beginPath();
     ctx.moveTo(-34 * s, -14 * s);
     ctx.lineTo(-14 * s, -36 * s);
@@ -316,12 +749,10 @@
     ctx.fillStyle = rockGrad;
     ctx.fill();
 
-    // Sharp sunlit edge outline
     ctx.strokeStyle = flash > 0 ? '#ffe6dc' : '#423344';
     ctx.lineWidth = Math.max(1.4, 2.2 * s);
     ctx.stroke();
 
-    // Faceted rock highlight plane
     ctx.fillStyle = 'rgba(255, 240, 220, 0.22)';
     ctx.beginPath();
     ctx.moveTo(-34 * s, -14 * s);
@@ -331,7 +762,6 @@
     ctx.closePath();
     ctx.fill();
 
-    // Lush mossy Sky Garden cap on top
     ctx.fillStyle = '#53b868';
     ctx.beginPath();
     ctx.ellipse(-2 * s, -28 * s, 24 * s, 9 * s, -0.1, 0, Math.PI * 2);
@@ -341,7 +771,6 @@
     ctx.ellipse(-8 * s, -31 * s, 14 * s, 4.5 * s, -0.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tiny pulsing amber garden rune on the stone face
     var runeAlpha = 0.55 + 0.35 * Math.sin(time * 3 + obs.seed);
     ctx.strokeStyle = 'rgba(255, 220, 128, ' + runeAlpha.toFixed(2) + ')';
     ctx.lineWidth = Math.max(1.2, 2.0 * s);
@@ -358,7 +787,6 @@
     var s = obs.scale;
     var flash = obs.hitFlash;
 
-    // Soft contrasting shadow behind hazard island so it pops cleanly from distant scenery
     var halo = ctx.createRadialGradient(0, 10 * s, 16 * s, 0, 10 * s, 88 * s);
     halo.addColorStop(0, flash > 0 ? 'rgba(255, 115, 95, 0.48)' : 'rgba(32, 34, 62, 0.24)');
     halo.addColorStop(1, 'rgba(32, 34, 62, 0)');
@@ -367,7 +795,6 @@
     ctx.ellipse(0, 12 * s, 88 * s, 54 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sculpted rocky underside
     ctx.beginPath();
     ctx.moveTo(-66 * s, 0);
     ctx.lineTo(-56 * s, 22 * s);
@@ -387,7 +814,6 @@
     ctx.lineWidth = Math.max(1.4, 2.1 * s);
     ctx.stroke();
 
-    // Delicate hanging ivy vines (decorative, non-colliding)
     ctx.strokeStyle = '#337d4e';
     ctx.lineWidth = Math.max(1.2, 2.0 * s);
     ctx.lineCap = 'round';
@@ -401,7 +827,6 @@
       ctx.stroke();
     }
 
-    // Lush emerald garden grass cap
     ctx.fillStyle = '#2d7a4a';
     ctx.beginPath();
     ctx.ellipse(0, 5 * s, 68 * s, 14 * s, 0, 0, Math.PI * 2);
@@ -417,7 +842,6 @@
     ctx.ellipse(-6 * s, -5 * s, 54 * s, 7 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ornate white garden pillar lantern
     ctx.fillStyle = '#ece6db';
     ctx.fillRect(18 * s, -32 * s, 10 * s, 28 * s);
     ctx.fillStyle = '#ffe182';
@@ -425,7 +849,6 @@
     ctx.arc(23 * s, -35 * s, 5.5 * s, 0, Math.PI * 2);
     ctx.fill();
 
-    // Blossoming Sky Garden cherry tree
     ctx.fillStyle = '#6b4738';
     ctx.fillRect(-28 * s, -30 * s, 8 * s, 28 * s);
     ctx.fillStyle = '#ec98bc';

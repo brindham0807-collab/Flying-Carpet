@@ -16,16 +16,18 @@
     this.sound = new G.SoundEngine();
     this.sound.setPreferences(this.settings.sound, this.settings.ambience);
 
-    this.mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
-    this.openModal = null; // null | 'instructions' | 'settings' | 'pause' | 'gameover'
+    this.mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover' | 'complete'
+    this.openModal = null; // null | 'instructions' | 'settings' | 'pause' | 'gameover' | 'complete'
     this.viewWidth = global.innerWidth || 1280;
     this.viewHeight = global.innerHeight || 720;
 
     this.maxLives = 3;
     this.lives = this.maxLives;
+    this.score = 0;
     this.elapsedTime = 0;
     this.shakeTimer = 0;
     this.hitFlashTimer = 0;
+    this.portalBannerTimer = null;
 
     this.world = new G.World(this.viewWidth, this.viewHeight);
     this.level = new G.Level1SkyGarden(this.viewWidth, this.viewHeight, { top: 68, right: 8, bottom: 18, left: 8 });
@@ -80,18 +82,30 @@
     this.elHud = document.getElementById('hud');
     this.elLives = document.getElementById('hud-lives');
     this.elLivesPill = document.querySelector('.hud-lives-pill');
+    this.elScore = document.getElementById('hud-score');
+    this.elScorePill = document.querySelector('.hud-score-pill');
+    this.elStars = document.getElementById('hud-stars');
+    this.elProgressPill = document.querySelector('.hud-progress-pill');
+    this.elProgressFill = document.getElementById('hud-progress-fill');
     this.elAvoided = document.getElementById('hud-avoided');
     this.elAltitude = document.getElementById('hud-altitude');
     this.elSpeed = document.getElementById('hud-speed');
     this.elHeading = document.getElementById('hud-heading');
     this.elHitFlash = document.getElementById('hit-flash');
     this.elHint = document.getElementById('flight-hint');
+    this.elPortalBanner = document.getElementById('portal-banner');
     this.elTouchControls = document.getElementById('touch-controls');
 
     this.elModalGameOver = document.getElementById('modal-gameover');
     this.elGoAvoided = document.getElementById('go-avoided');
     this.elGoDistance = document.getElementById('go-distance');
     this.elGoTime = document.getElementById('go-time');
+
+    this.elModalComplete = document.getElementById('modal-complete');
+    this.elWinScore = document.getElementById('win-score');
+    this.elWinStars = document.getElementById('win-stars');
+    this.elWinLives = document.getElementById('win-lives');
+    this.elWinTime = document.getElementById('win-time');
 
     this.elTouchPad = document.getElementById('touch-pad');
     this.elTouchKnob = document.getElementById('touch-knob');
@@ -180,6 +194,16 @@
       self.startFlight();
     });
     this._onClick('btn-gameover-menu', function () {
+      self.sound.playClick();
+      self.returnToMenu();
+    });
+
+    // Level Complete modal buttons
+    this._onClick('btn-play-again', function () {
+      self.sound.playStart();
+      self.startFlight();
+    });
+    this._onClick('btn-complete-menu', function () {
       self.sound.playClick();
       self.returnToMenu();
     });
@@ -629,12 +653,82 @@
     }
   };
 
+  GameApp.prototype._updateScoreAndProgressUI = function (pulse) {
+    var collected = this.level ? this.level.collectedStars : 0;
+    var total = this.level ? this.level.totalStars : 5;
+    var pct = Math.max(0, Math.min(100, (collected / Math.max(1, total)) * 100));
+
+    if (this.elScore) this.elScore.textContent = String(this.score);
+    if (this.elStars) {
+      this.elStars.textContent = collected >= total ? 'Portal!' : collected + ' / ' + total;
+    }
+    if (this.elProgressFill) {
+      this.elProgressFill.style.width = pct.toFixed(0) + '%';
+    }
+    if (this.elProgressPill) {
+      this.elProgressPill.classList.toggle('portal-ready', collected >= total);
+    }
+
+    if (pulse) {
+      if (this.elScorePill) {
+        this.elScorePill.classList.remove('score-pulse');
+        void this.elScorePill.offsetWidth;
+        this.elScorePill.classList.add('score-pulse');
+      }
+      if (this.elProgressPill) {
+        this.elProgressPill.classList.remove('score-pulse');
+        void this.elProgressPill.offsetWidth;
+        this.elProgressPill.classList.add('score-pulse');
+      }
+    }
+  };
+
+  GameApp.prototype.handleStarsCollected = function (stars) {
+    if (!stars || stars.length === 0) return;
+    var hadPortal = this.level.portalOpened && this.level.collectedStars - stars.length >= this.level.totalStars;
+    this.score += stars.length * this.level.starPoints;
+    this.sound.playStar(this.level.collectedStars);
+    this._updateScoreAndProgressUI(true);
+
+    if (this.level.portalOpened && !hadPortal && this.level.collectedStars >= this.level.totalStars) {
+      this.sound.playPortalOpen();
+      if (this.elHint) this.elHint.classList.add('hidden');
+      if (this.elPortalBanner) {
+        this.elPortalBanner.classList.remove('hidden');
+        if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+        var self = this;
+        this.portalBannerTimer = global.setTimeout(function () {
+          self.elPortalBanner.classList.add('hidden');
+        }, 4800);
+      }
+    }
+  };
+
+  GameApp.prototype.triggerLevelComplete = function () {
+    this._clearInputs();
+    this.mode = 'complete';
+    this.openModal = 'complete';
+    this._hideAllModals();
+    this.elHint.classList.add('hidden');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
+    this.sound.setAmbienceActive(false);
+    this.sound.playVictory();
+    this._updateTouchVisibility();
+
+    if (this.elWinScore) this.elWinScore.textContent = String(this.score);
+    if (this.elWinStars) this.elWinStars.textContent = this.level.collectedStars + ' / ' + this.level.totalStars;
+    if (this.elWinLives) this.elWinLives.textContent = String(this.lives);
+    if (this.elWinTime) this.elWinTime.textContent = Math.round(this.elapsedTime) + 's';
+    if (this.elModalComplete) this.elModalComplete.classList.remove('hidden');
+  };
+
   GameApp.prototype.triggerGameOver = function () {
     this._clearInputs();
     this.mode = 'gameover';
     this.openModal = 'gameover';
     this._hideAllModals();
     this.elHint.classList.add('hidden');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
     this.sound.setAmbienceActive(false);
     this._updateTouchVisibility();
 
@@ -649,10 +743,13 @@
     this.mode = 'playing';
     this.openModal = null;
     this.lives = this.maxLives;
+    this.score = 0;
     this.elapsedTime = 0;
     this.shakeTimer = 0;
     this.hitFlashTimer = 0;
     if (this.elHitFlash) this.elHitFlash.classList.remove('active');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
+    if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -660,6 +757,7 @@
 
     var insets = this._getPlayableInsets();
     this.level.reset(this.viewWidth, this.viewHeight, insets);
+    this._updateScoreAndProgressUI(false);
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
@@ -704,6 +802,7 @@
     this.shakeTimer = 0;
     this.hitFlashTimer = 0;
     if (this.elHitFlash) this.elHitFlash.classList.remove('active');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
     this._hideAllModals();
     this.elHud.classList.add('hidden');
     this.elHint.classList.add('hidden');
@@ -723,6 +822,8 @@
       this.elModalPause.classList.remove('hidden');
     } else if (name === 'gameover' && this.elModalGameOver) {
       this.elModalGameOver.classList.remove('hidden');
+    } else if (name === 'complete' && this.elModalComplete) {
+      this.elModalComplete.classList.remove('hidden');
     }
   };
 
@@ -741,6 +842,7 @@
     this.elModalInstructions.classList.add('hidden');
     this.elModalSettings.classList.add('hidden');
     if (this.elModalGameOver) this.elModalGameOver.classList.add('hidden');
+    if (this.elModalComplete) this.elModalComplete.classList.add('hidden');
   };
 
   GameApp.prototype._resize = function () {
@@ -805,7 +907,7 @@
       var horizFactor = this.mode === 'playing' ? Math.max(-0.28, Math.min(0.45, this.carpet.vx / 700)) : 0;
       var speedFactor =
         this.mode === 'playing' ? Math.max(0.55, 1.15 + horizFactor + this.carpet.boostAmount * 1.15) :
-        this.mode === 'gameover' ? 0.25 : 0.72;
+        (this.mode === 'gameover' || this.mode === 'complete') ? 0.25 : 0.72;
       this.world.update(dt, speedFactor);
 
       if (this.mode === 'playing') {
@@ -821,11 +923,23 @@
           insets: this.mode === 'playing' ? this._getPlayableInsets() : null
         },
         this.input,
-        this.mode === 'gameover' ? 'paused' : this.mode,
+        (this.mode === 'gameover' || this.mode === 'complete') ? 'paused' : this.mode,
         this.settings.sensitivity,
         quality,
         carpetStyle
       );
+
+      // Star collection & Finish Portal checks
+      if (this.mode === 'playing') {
+        var hitbox = this.carpet.getHitbox();
+        var picked = this.level.checkStarCollection(hitbox, this.world.time);
+        if (picked.length > 0) {
+          this.handleStarsCollected(picked);
+        }
+        if (this.level.checkPortalEntry(hitbox)) {
+          this.triggerLevelComplete();
+        }
+      }
 
       // Collision check against Level 1 Sky Garden obstacles
       if (this.mode === 'playing' && !this.carpet.isInvulnerable()) {
@@ -857,7 +971,7 @@
       this.ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
     }
     this.world.drawBackground(this.ctx, theme, quality);
-    if (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover') {
+    if (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete') {
       this.level.draw(this.ctx, this.world.time);
     }
     this.carpet.draw(this.ctx, carpetStyle);

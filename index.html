@@ -82,6 +82,17 @@
             <svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.2-4.6-9.5-9C.6 8.3 2.5 4.5 6.4 4.5c2.1 0 3.7 1.1 4.6 2.5.2.3.4.5 1 .5s.8-.2 1-.5c.9-1.4 2.5-2.5 4.6-2.5 3.9 0 5.8 3.8 3.9 7.5-2.3 4.4-9.5 9-9.5 9z" fill="currentColor"/></svg>
           </span>
         </div>
+        <div class="hud-pill hud-score-pill">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill hud-progress-pill" aria-label="Star collection progress">
+          <span class="hud-label">Stars</span>
+          <span id="hud-stars" class="hud-value">0 / 5</span>
+          <span class="progress-track" aria-hidden="true">
+            <span id="hud-progress-fill" class="progress-fill"></span>
+          </span>
+        </div>
         <div class="hud-pill hud-avoided-pill">
           <span class="hud-label">Cleared</span>
           <span id="hud-avoided" class="hud-value">0</span>
@@ -120,7 +131,12 @@
 
     <!-- Gentle flight hint shown briefly after starting -->
     <div id="flight-hint" class="flight-hint hidden" aria-live="polite">
-      Steer with <strong>Arrow Keys / WASD</strong> or <strong>Drag</strong> &bull; Hold <strong>Space</strong> to Boost
+      Collect <strong>5 Glowing Stars</strong> &bull; Dodge Clouds, Rocks &amp; Islands &bull; Enter the <strong>Finish Portal</strong>
+    </div>
+
+    <!-- Banner announcing the Finish Portal after all 5 stars -->
+    <div id="portal-banner" class="portal-banner hidden" aria-live="polite">
+      All 5 Stars Collected! Fly into the <strong>Finish Portal</strong>!
     </div>
 
     <!-- Mobile Touch Controls -->
@@ -193,6 +209,38 @@
       </div>
     </section>
 
+    <!-- Level Complete Modal -->
+    <section id="modal-complete" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel modal-compact">
+        <p class="eyebrow">Level 1 &bull; Sky Garden</p>
+        <h2 id="complete-title" class="modal-title complete-title">Level Complete!</h2>
+        <p class="modal-lead">You gathered all 5 glowing stars and soared through the Finish Portal!</p>
+        <div class="stats-grid stats-grid-4">
+          <div class="stat-box">
+            <span class="stat-label">Score</span>
+            <span id="win-score" class="stat-value">500</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Stars</span>
+            <span id="win-stars" class="stat-value">5 / 5</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Lives</span>
+            <span id="win-lives" class="stat-value">3</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span id="win-time" class="stat-value">0s</span>
+          </div>
+        </div>
+        <div class="modal-actions-stack">
+          <button id="btn-play-again" type="button" class="btn btn-primary">Play Again</button>
+          <button id="btn-complete-menu" type="button" class="btn btn-secondary">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Instructions Modal -->
     <section id="modal-instructions" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
       <div class="modal-backdrop" data-close="instructions"></div>
@@ -204,8 +252,9 @@
 
         <div class="modal-body">
           <p class="modal-lead">
-            Fly through <strong>Level 1: Sky Garden</strong> while dodging stationary storm clouds, mossy sky rocks, and floating garden islands.
-            You begin with <strong>3 lives</strong> &mdash; each collision costs one life and gives a brief recovery shield.
+            Fly through <strong>Level 1: Sky Garden</strong>, dodge stationary storm clouds, sky rocks, and floating islands,
+            and collect all <strong>5 glowing stars</strong> (+100 pts each) to unlock the <strong>Finish Portal</strong>.
+            You have <strong>3 lives</strong>!
           </p>
 
           <div class="instructions-grid">
