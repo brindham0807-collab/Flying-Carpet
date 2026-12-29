@@ -620,6 +620,15 @@ input {
   color: #ffd84d;
 }
 
+.hud-puzzle-pill {
+  border-color: rgba(116, 255, 224, 0.45);
+}
+
+.hud-puzzle-pill.gates-done {
+  border-color: rgba(116, 255, 224, 0.92);
+  box-shadow: 0 0 14px rgba(116, 255, 224, 0.45);
+}
+
 .hud-energy-pill {
   gap: 6px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;

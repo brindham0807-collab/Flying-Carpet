@@ -451,6 +451,60 @@
     }
   };
 
+  SoundEngine.prototype.playSwitchOn = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    var notes = [523.25, 783.99, 1046.5];
+    for (var i = 0; i < notes.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + i * 0.045;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.46);
+    }
+  };
+
+  SoundEngine.prototype.playGateOpen = function () {
+    if (!this.enabled || !this.unlock()) return;
+    var now = this.ctx.currentTime;
+    // Deep stone seal release + radiant golden chord
+    var bass = this.ctx.createOscillator();
+    var bassGain = this.ctx.createGain();
+    bass.type = 'triangle';
+    bass.frequency.setValueAtTime(160, now);
+    bass.frequency.exponentialRampToValueAtTime(92, now + 0.45);
+    bassGain.gain.setValueAtTime(0.0001, now);
+    bassGain.gain.linearRampToValueAtTime(0.2, now + 0.03);
+    bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    bass.connect(bassGain);
+    bassGain.connect(this.masterGain);
+    bass.start(now);
+    bass.stop(now + 0.54);
+
+    var chord = [392.0, 493.88, 587.33, 783.99];
+    for (var i = 0; i < chord.length; i += 1) {
+      var osc = this.ctx.createOscillator();
+      var gain = this.ctx.createGain();
+      var t = now + 0.08 + i * 0.06;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(chord[i], t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 0.7);
+    }
+  };
+
   SoundEngine.prototype.dispose = function () {
     if (this.chordTimer) {
       global.clearInterval(this.chordTimer);

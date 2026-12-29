@@ -109,6 +109,8 @@
     this.elCoins = document.getElementById('hud-coins');
     this.elCrystalsPill = document.getElementById('hud-crystals-pill');
     this.elCrystals = document.getElementById('hud-crystals');
+    this.elPuzzlePill = document.getElementById('hud-puzzle-pill');
+    this.elGates = document.getElementById('hud-gates');
     this.elEnergyPill = document.getElementById('hud-energy');
     this.elEnergyFill = document.getElementById('hud-energy-fill');
     this.elEnergyPct = document.getElementById('hud-energy-pct');
@@ -898,6 +900,42 @@
     }
   };
 
+  GameApp.prototype._updatePuzzleUI = function () {
+    if (!this.elPuzzlePill || !this.elGates) return;
+    if (this.level.totalLockedGates <= 0) {
+      this.elPuzzlePill.classList.add('hidden');
+      return;
+    }
+    this.elPuzzlePill.classList.remove('hidden');
+    var opened = this.level.openedGatesCount;
+    var total = this.level.totalLockedGates;
+    this.elGates.textContent = opened + ' / ' + total;
+    this.elPuzzlePill.classList.toggle('gates-done', opened >= total);
+  };
+
+  GameApp.prototype.handleSwitchesAndGates = function (result) {
+    if (!result) return;
+    if (result.activated && result.activated.length > 0) {
+      this.sound.playSwitchOn();
+      this.carpet.addMagic(result.activated.length * 15);
+    }
+    if (result.openedGates && result.openedGates.length > 0) {
+      this.sound.playGateOpen();
+      this.score += result.openedGates.length * 150;
+      this._updateScoreAndProgressUI(true);
+      if (this.elPortalBanner && !this.level.portalOpened) {
+        this.elPortalBanner.innerHTML = '<strong>Locked Gate Opened!</strong> (+150 pts)';
+        this.elPortalBanner.classList.remove('hidden');
+        if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+        var self = this;
+        this.portalBannerTimer = global.setTimeout(function () {
+          self.elPortalBanner.classList.add('hidden');
+        }, 3200);
+      }
+    }
+    this._updatePuzzleUI();
+  };
+
   GameApp.prototype.handleCrystalsCollected = function (result) {
     if (!result || !result.items || result.items.length === 0) return;
     var gained = 0;
@@ -1404,6 +1442,7 @@
     if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2 && this.currentLevel !== 4);
     if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel < 2);
     if (this.elCrystalsPill) this.elCrystalsPill.classList.toggle('hidden', this.currentLevel < 3);
+    if (this.elPuzzlePill) this.elPuzzlePill.classList.toggle('hidden', this.currentLevel !== 4);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -1417,6 +1456,7 @@
     this._updateScoreAndProgressUI(false);
     this._updateCoinsUI(false);
     this._updateCrystalsUI(false);
+    this._updatePuzzleUI();
     this._syncLevelSelectorUI();
     this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this._updateEnergyUI();
@@ -1654,9 +1694,13 @@
         this.activeWind
       );
 
-      // Star, coin & crystal collection + Finish Portal checks
+      // Switches, stars, coins & crystals + Finish Portal checks
       if (this.mode === 'playing') {
         var hitbox = this.carpet.getHitbox();
+        var swResult = this.level.checkSwitchActivation(hitbox, this.world.time);
+        if (swResult.activated.length > 0 || swResult.openedGates.length > 0) {
+          this.handleSwitchesAndGates(swResult);
+        }
         var pickedCrystals = this.level.checkCrystalCollection(hitbox, this.world.time);
         if (pickedCrystals.items.length > 0) {
           this.handleCrystalsCollected(pickedCrystals);
@@ -1674,10 +1718,13 @@
         }
       }
 
-      // Collision check against obstacles & active Level 4 lightning strikes
+      // Collision check against obstacles, locked gates & active Level 4 lightning strikes
       if (this.mode === 'playing' && !this.carpet.isInvulnerable()) {
         var checkHb = this.carpet.getHitbox();
         var hitObs = this.level.checkCollision(checkHb);
+        if (!hitObs) {
+          hitObs = this.level.checkLockedGateCollision(checkHb);
+        }
         if (!hitObs) {
           hitObs = this.level.checkLightningCollision(checkHb);
         }

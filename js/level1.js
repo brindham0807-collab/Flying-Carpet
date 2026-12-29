@@ -51,6 +51,29 @@
     { gapX: 360, type: 'rock', yRatio: 0.54, size: 1.0, moveAxis: 'y', moveSpeed: 1.86, moveAmp: 40 }
   ];
 
+  // Magical Switches & Locked Gate puzzles for Level 4: Storm Kingdom ONLY.
+  // Each locked gate requires activating its 2 linked proximity switches.
+  var PUZZLE_BLUEPRINT_L4 = [
+    {
+      gateId: 1,
+      roman: 'I',
+      gateOffsetX: 1120,
+      switches: [
+        { offsetX: 520, yRatio: 0.34 },
+        { offsetX: 810, yRatio: 0.66 }
+      ]
+    },
+    {
+      gateId: 2,
+      roman: 'II',
+      gateOffsetX: 2220,
+      switches: [
+        { offsetX: 1620, yRatio: 0.64 },
+        { offsetX: 1920, yRatio: 0.32 }
+      ]
+    }
+  ];
+
   // Dangerous cycling Lightning Zones for Level 4: Storm Kingdom ONLY.
   // Fair timing: 2.2s idle (safe) -> 1.25s clear warning (safe) -> 0.85s active strike (1 life hit)
   var LIGHTNING_IDLE_DUR = 2.2;
@@ -290,6 +313,10 @@
     this.obstacles = [];
     this.windZones = [];
     this.lightningZones = [];
+    this.switches = [];
+    this.lockedGates = [];
+    this.openedGatesCount = 0;
+    this.totalLockedGates = 0;
     this.stars = [];
     this.coins = [];
     this.crystals = [];
@@ -438,6 +465,55 @@
         { ox: 0, oy: 34 * s, r: 20 * s }
       ];
     }
+  };
+
+  Level1SkyGarden.prototype._buildPuzzles = function () {
+    this.switches = [];
+    this.lockedGates = [];
+    this.openedGatesCount = 0;
+    this.totalLockedGates = 0;
+    if (this.levelNumber !== 4) return;
+
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var baseX = Math.max(this.width * 0.45, 320);
+
+    for (var i = 0; i < PUZZLE_BLUEPRINT_L4.length; i += 1) {
+      var pz = PUZZLE_BLUEPRINT_L4[i];
+      var required = pz.switches.length;
+      this.lockedGates.push({
+        id: pz.gateId,
+        type: 'lockedGate',
+        roman: pz.roman,
+        x: baseX + pz.gateOffsetX,
+        width: 44 * s,
+        scale: s,
+        required: required,
+        activatedCount: 0,
+        open: false,
+        openProgress: 0,
+        hit: false,
+        hitFlash: 0
+      });
+
+      for (var j = 0; j < pz.switches.length; j += 1) {
+        var sw = pz.switches[j];
+        this.switches.push({
+          id: pz.gateId + '-' + (j + 1),
+          gateId: pz.gateId,
+          roman: pz.roman,
+          x: baseX + sw.offsetX,
+          y: play.top + play.span * sw.yRatio,
+          yRatio: sw.yRatio,
+          r: 24 * s,
+          scale: s,
+          activated: false,
+          glowPulse: 0,
+          phase: (i * 2 + j) * 1.15
+        });
+      }
+    }
+    this.totalLockedGates = this.lockedGates.length;
   };
 
   Level1SkyGarden.prototype._buildLightningZones = function () {
@@ -699,6 +775,7 @@
     this._buildCrystals();
     this._buildWindZones();
     this._buildLightningZones();
+    this._buildPuzzles();
   };
 
   Level1SkyGarden.prototype.resize = function (width, height, insets) {
@@ -768,6 +845,21 @@
       lz.scale = s;
       lz.halfW = 24 * s;
     }
+
+    for (i = 0; i < this.switches.length; i += 1) {
+      var sw = this.switches[i];
+      sw.x *= sx;
+      sw.y = play.top + play.span * sw.yRatio;
+      sw.scale = s;
+      sw.r = 24 * s;
+    }
+
+    for (i = 0; i < this.lockedGates.length; i += 1) {
+      var lg = this.lockedGates[i];
+      lg.x *= sx;
+      lg.scale = s;
+      lg.width = 44 * s;
+    }
   };
 
   Level1SkyGarden.prototype.spawnPortal = function () {
@@ -794,6 +886,8 @@
     }
     this.windZones = [];
     this.lightningZones = [];
+    this.switches = [];
+    this.lockedGates = [];
   };
 
   Level1SkyGarden.prototype.canUnlockPortal = function () {
@@ -917,6 +1011,42 @@
       }
     }
 
+    // 2c. Update Level 4 Magical Switches & Locked Gates
+    var rightmostSwX = this.width + 60;
+    for (i = 0; i < this.switches.length; i += 1) {
+      if (!this.switches[i].activated && this.switches[i].x > rightmostSwX) {
+        rightmostSwX = this.switches[i].x;
+      }
+    }
+    for (i = 0; i < this.switches.length; i += 1) {
+      var sw = this.switches[i];
+      sw.x -= speed * dt;
+      if (sw.activated) {
+        sw.glowPulse = Math.min(1, sw.glowPulse + dt * 3.0);
+      } else if (sw.x < -70) {
+        // Never soft-lock: unactivated switches loop cleanly back ahead of their locked gate!
+        sw.x = Math.max(this.width + 130, rightmostSwX + 260);
+        sw.y = play.top + play.span * sw.yRatio;
+        rightmostSwX = sw.x;
+      }
+    }
+
+    for (i = 0; i < this.lockedGates.length; i += 1) {
+      var lg = this.lockedGates[i];
+      if (lg.hitFlash > 0) lg.hitFlash = Math.max(0, lg.hitFlash - dt * 2.5);
+      if (lg.open) {
+        lg.openProgress = Math.min(1, lg.openProgress + dt * 2.1);
+        lg.x -= speed * dt;
+      } else {
+        lg.x -= speed * dt;
+        // Wait patiently on the right side if its required switches aren't lit yet (zero unfair dead-end!)
+        var holdX = this.width * 0.80;
+        if (lg.x < holdX) {
+          lg.x = holdX;
+        }
+      }
+    }
+
     // 3. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
     var rightmostStarX = this.width + 60;
     for (i = 0; i < this.stars.length; i += 1) {
@@ -1010,6 +1140,98 @@
         this.floatingTexts.splice(i, 1);
       }
     }
+  };
+
+  Level1SkyGarden.prototype.checkSwitchActivation = function (carpetHitbox, time) {
+    if (!carpetHitbox || this.switches.length === 0) return { activated: [], openedGates: [] };
+    var activated = [];
+    var openedGates = [];
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.switches.length; i += 1) {
+      var sw = this.switches[i];
+      if (sw.activated) continue;
+      var bobY = sw.y + Math.sin((time || 0) * 3.0 + sw.phase) * 5 * sw.scale;
+      var dx = sw.x - cx;
+      var dy = bobY - cy;
+      // Generous magical proximity aura so flying near activates cleanly!
+      var triggerR = sw.r + cr + 34 * sw.scale;
+      if (dx * dx + dy * dy <= triggerR * triggerR) {
+        sw.activated = true;
+        sw.glowPulse = 0.25;
+        this._spawnCrystalBurst(sw.x, bobY, sw.scale * 1.1, {
+          light: '#e8fffb',
+          core: '#62ffe0',
+          dark: '#147a70'
+        });
+        this.floatingTexts.push({
+          x: sw.x,
+          y: bobY - 18,
+          text: 'RUNE ' + sw.roman + ' LIT!',
+          life: 1.15,
+          color: '#9effe8'
+        });
+        activated.push(sw);
+
+        // Update linked Locked Gate progress
+        for (var g = 0; g < this.lockedGates.length; g += 1) {
+          var lg = this.lockedGates[g];
+          if (lg.id !== sw.gateId) continue;
+          var count = 0;
+          for (var sIdx = 0; sIdx < this.switches.length; sIdx += 1) {
+            if (this.switches[sIdx].gateId === lg.id && this.switches[sIdx].activated) {
+              count += 1;
+            }
+          }
+          lg.activatedCount = count;
+          if (!lg.open && count >= lg.required) {
+            lg.open = true;
+            this.openedGatesCount += 1;
+            this._spawnCrystalBurst(Math.min(this.width - 60, lg.x), this.height * 0.5, lg.scale * 1.45, {
+              light: '#fff9d6',
+              core: '#ffd966',
+              dark: '#9e6814'
+            });
+            this.floatingTexts.push({
+              x: Math.min(this.width - 90, Math.max(120, lg.x)),
+              y: this.height * 0.42,
+              text: 'GATE ' + lg.roman + ' OPEN!',
+              life: 1.4,
+              color: '#ffe885'
+            });
+            openedGates.push(lg);
+          }
+        }
+      }
+    }
+
+    return { activated: activated, openedGates: openedGates };
+  };
+
+  Level1SkyGarden.prototype.checkLockedGateCollision = function (carpetHitbox) {
+    if (!carpetHitbox || this.lockedGates.length === 0) return null;
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.lockedGates.length; i += 1) {
+      var lg = this.lockedGates[i];
+      if (lg.hit || lg.openProgress >= 0.72) continue;
+      var halfW = lg.width * 0.5;
+      var halfScreenH = this.height * 0.5;
+      var slideOffset = lg.openProgress * halfScreenH;
+      // Upper gate door
+      if (circleRectIntersect(cx, cy, cr, lg.x - halfW, 0, lg.width, Math.max(0, halfScreenH - slideOffset))) {
+        return lg;
+      }
+      // Lower gate door
+      if (circleRectIntersect(cx, cy, cr, lg.x - halfW, halfScreenH + slideOffset, lg.width, Math.max(0, halfScreenH - slideOffset))) {
+        return lg;
+      }
+    }
+    return null;
   };
 
   Level1SkyGarden.prototype.checkLightningCollision = function (carpetHitbox) {
@@ -1322,6 +1544,42 @@
       var wz = this.windZones[i];
       if (wz.x + wz.w * 0.5 < -40 || wz.x - wz.w * 0.5 > this.width + 40) continue;
       this._drawWindZone(ctx, wz, time);
+    }
+
+    // Draw glowing tether beams linking activated switches toward their locked gates
+    for (i = 0; i < this.switches.length; i += 1) {
+      var tSw = this.switches[i];
+      if (!tSw.activated || tSw.x < -80 || tSw.x > this.width + 80) continue;
+      for (var tg = 0; tg < this.lockedGates.length; tg += 1) {
+        var tGate = this.lockedGates[tg];
+        if (tGate.id !== tSw.gateId || tGate.openProgress >= 1) continue;
+        if (tGate.x < -80 || tGate.x > this.width + 180) continue;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(110, 255, 224, 0.38)';
+        ctx.lineWidth = Math.max(1.6, 2.6 * tSw.scale);
+        ctx.setLineDash([8, 10]);
+        ctx.lineDashOffset = -time * 52;
+        ctx.beginPath();
+        ctx.moveTo(tSw.x, tSw.y);
+        ctx.lineTo(tGate.x, this.height * 0.5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
+    // Draw Level 4 Magical Switches
+    for (i = 0; i < this.switches.length; i += 1) {
+      var sw = this.switches[i];
+      if (sw.x < -80 || sw.x > this.width + 80) continue;
+      this._drawMagicalSwitch(ctx, sw, time);
+    }
+
+    // Draw Level 4 Locked Storm Gates
+    for (i = 0; i < this.lockedGates.length; i += 1) {
+      var lg = this.lockedGates[i];
+      if (lg.x < -80 || lg.x > this.width + 100 || lg.openProgress >= 1) continue;
+      this._drawLockedGate(ctx, lg, time);
     }
 
     // Draw Level 4 dangerous cycling Lightning Zones
@@ -2456,6 +2714,157 @@
     ctx.arc(0, 12 * s, 32 * s, 0, Math.PI * 2);
     ctx.arc(hw * 0.75, 18 * s, 26 * s, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawMagicalSwitch = function (ctx, sw, time) {
+    var s = sw.scale;
+    var bobY = sw.y + Math.sin(time * 3.0 + sw.phase) * 5 * s;
+    var active = sw.activated;
+    var pulse = 0.88 + 0.12 * Math.sin(time * (active ? 6.5 : 3.2) + sw.phase);
+
+    ctx.save();
+    ctx.translate(sw.x, bobY);
+
+    // Outer proximity activation ring (clearly signals "fly near me!")
+    var haloR = (active ? 60 : 52) * s * pulse;
+    var halo = ctx.createRadialGradient(0, 0, 6 * s, 0, 0, haloR);
+    if (active) {
+      halo.addColorStop(0, 'rgba(116, 255, 224, 0.85)');
+      halo.addColorStop(0.5, 'rgba(255, 224, 110, 0.36)');
+      halo.addColorStop(1, 'rgba(116, 255, 224, 0)');
+    } else {
+      halo.addColorStop(0, 'rgba(130, 192, 255, 0.45)');
+      halo.addColorStop(0.6, 'rgba(98, 150, 255, 0.18)');
+      halo.addColorStop(1, 'rgba(98, 150, 255, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed aura ring hinting proximity activation
+    ctx.strokeStyle = active ? '#7cffe2' : 'rgba(150, 224, 255, 0.65)';
+    ctx.lineWidth = Math.max(1.4, 2.0 * s);
+    ctx.setLineDash([6 * s, 6 * s]);
+    ctx.lineDashOffset = active ? -time * 38 : -time * 14;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34 * s * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Ornate octagonal rune switch housing
+    ctx.fillStyle = active ? '#1e5e5e' : '#252c4e';
+    ctx.strokeStyle = active ? '#ffe885' : '#96c8ff';
+    ctx.lineWidth = Math.max(2, 2.8 * s);
+    ctx.beginPath();
+    ctx.moveTo(0, -22 * s);
+    ctx.lineTo(22 * s, 0);
+    ctx.lineTo(0, 22 * s);
+    ctx.lineTo(-22 * s, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing inner crystal gem
+    ctx.fillStyle = active ? '#7affdf' : '#6c8ac4';
+    ctx.beginPath();
+    ctx.moveTo(0, -12 * s);
+    ctx.lineTo(12 * s, 0);
+    ctx.lineTo(0, 12 * s);
+    ctx.lineTo(-12 * s, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gate link numeral inside rune switch (I or II)
+    ctx.fillStyle = active ? '#0c2e2b' : '#eef6ff';
+    ctx.font = 'bold ' + Math.round(12 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sw.roman, 0, 1);
+
+    // Extra orbiting sparkles when activated
+    if (active) {
+      for (var k = 0; k < 3; k += 1) {
+        var a = time * 3.8 + (k * Math.PI * 2) / 3;
+        ctx.fillStyle = k % 2 === 0 ? '#fff5be' : '#7affdf';
+        this._drawFourPointStar(ctx, Math.cos(a) * 32 * s, Math.sin(a) * 32 * s, 6 * s, time * 2);
+      }
+    }
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawLockedGate = function (ctx, lg, time) {
+    var s = lg.scale;
+    var hw = lg.width * 0.5;
+    var h = this.height;
+    var halfH = h * 0.5;
+    var slideOffset = lg.openProgress * halfH;
+    var upperH = Math.max(0, halfH - slideOffset);
+    var lowerY = halfH + slideOffset;
+    var lowerH = Math.max(0, h - lowerY);
+    var flash = lg.hitFlash;
+
+    ctx.save();
+    ctx.translate(lg.x, 0);
+
+    // Soft glowing seam aura along locked door
+    if (!lg.open) {
+      var seam = ctx.createLinearGradient(-hw * 2.2, 0, hw * 2.2, 0);
+      seam.addColorStop(0, 'rgba(255, 196, 82, 0)');
+      seam.addColorStop(0.5, 'rgba(255, 196, 82, 0.24)');
+      seam.addColorStop(1, 'rgba(255, 196, 82, 0)');
+      ctx.fillStyle = seam;
+      ctx.fillRect(-hw * 2.2, 0, hw * 4.4, h);
+    }
+
+    var drawDoor = function (y, dh) {
+      if (dh <= 2) return;
+      var dg = ctx.createLinearGradient(-hw, 0, hw, 0);
+      dg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#3a345c');
+      dg.addColorStop(0.5, flash > 0 ? '#c44b5c' : '#211c3d');
+      dg.addColorStop(1, flash > 0 ? '#6e2230' : '#120e26');
+      ctx.fillStyle = dg;
+      ctx.fillRect(-hw, y, hw * 2, dh);
+
+      ctx.strokeStyle = lg.open ? '#7affdf' : (flash > 0 ? '#ffe0e4' : '#ffd870');
+      ctx.lineWidth = Math.max(2, 3 * s);
+      ctx.strokeRect(-hw, y, hw * 2, dh);
+
+      // Decorative vertical iron-gold gate bars
+      ctx.strokeStyle = lg.open ? 'rgba(122, 255, 223, 0.55)' : 'rgba(255, 216, 112, 0.45)';
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.4, y + 6);
+      ctx.lineTo(-hw * 0.4, y + dh - 6);
+      ctx.moveTo(hw * 0.4, y + 6);
+      ctx.lineTo(hw * 0.4, y + dh - 6);
+      ctx.stroke();
+    };
+
+    drawDoor(0, upperH);
+    drawDoor(lowerY, lowerH);
+
+    // Central lock medallion showing Gate numeral & switch progress (e.g. "I 1/2")
+    if (lg.openProgress < 0.35) {
+      ctx.globalAlpha = 1 - lg.openProgress / 0.35;
+      ctx.fillStyle = lg.open ? '#18544e' : '#1f1a3d';
+      ctx.strokeStyle = lg.open ? '#7affdf' : '#ffd966';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, halfH, 28 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = lg.open ? '#9effe8' : '#ffe590';
+      ctx.font = 'bold ' + Math.round(11 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GATE ' + lg.roman, 0, halfH - 5 * s);
+      ctx.font = 'bold ' + Math.round(12 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText(lg.open ? 'OPEN' : lg.activatedCount + '/' + lg.required, 0, halfH + 10 * s);
+    }
 
     ctx.restore();
   };
