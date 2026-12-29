@@ -101,6 +101,8 @@
     this.elLockHint = document.getElementById('lock-hint');
     this.elHud = document.getElementById('hud');
     this.elLevelText = document.getElementById('hud-level-text');
+    this.elStagePill = document.getElementById('hud-stage-pill');
+    this.elStage = document.getElementById('hud-stage');
     this.elLives = document.getElementById('hud-lives');
     this.elHealthFill = document.getElementById('hud-health-fill');
     this.elLivesPill = document.querySelector('.hud-lives-pill');
@@ -1554,7 +1556,12 @@
     if (this.elLivesPill) this.elLivesPill.classList.remove('damage-pulse');
     if (this.elScorePill) this.elScorePill.classList.remove('score-pulse');
     if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
-    if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2 && this.currentLevel !== 4);
+    if (this.elWindPill) {
+      this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2 && this.currentLevel !== 4 && this.currentLevel !== 5);
+    }
+    if (this.elStagePill) {
+      this.elStagePill.classList.toggle('hidden', this.currentLevel !== 5);
+    }
     if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel < 2);
     if (this.elCrystalsPill) this.elCrystalsPill.classList.toggle('hidden', this.currentLevel < 3);
     if (this.elPuzzlePill) this.elPuzzlePill.classList.toggle('hidden', this.currentLevel !== 4);
@@ -1578,12 +1585,14 @@
     this._updateEnergyUI();
     this._updateMagicUI();
     this._updateWindUI();
+    this._updateStageUI();
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
 
     if (!this.isTouchDevice && this.settings.touch !== 'on') {
-      this.elHint.innerHTML =
-        'Collect <strong>' + this.level.totalStars + ' Glowing Stars</strong> &bull; Dodge Obstacles &bull; Enter the <strong>Finish Portal</strong>';
+      this.elHint.innerHTML = this.currentLevel === 5
+        ? '<strong>4-Stage Course:</strong> Watch Wind, Gates, Barriers &amp; Lightning &bull; Collect <strong>12 Stars</strong> &amp; <strong>6 Crystals</strong>!'
+        : 'Collect <strong>' + this.level.totalStars + ' Glowing Stars</strong> &bull; Dodge Obstacles &bull; Enter the <strong>Finish Portal</strong>';
       this.elHint.classList.remove('hidden');
       var self = this;
       this.hintTimer = global.setTimeout(function () {
@@ -1710,9 +1719,20 @@
     }
   };
 
+  GameApp.prototype._updateStageUI = function () {
+    if (!this.elStagePill || !this.elStage) return;
+    if (this.currentLevel !== 5 || !this.level) {
+      this.elStagePill.classList.add('hidden');
+      return;
+    }
+    this.elStagePill.classList.remove('hidden');
+    var st = this.level.getStageInfo();
+    this.elStage.textContent = st.number + ' / ' + st.total;
+  };
+
   GameApp.prototype._updateWindUI = function () {
     if (!this.elWindPill) return;
-    if (this.currentLevel !== 2 && this.currentLevel !== 4) {
+    if (this.currentLevel !== 2 && this.currentLevel !== 4 && this.currentLevel !== 5) {
       this.elWindPill.classList.add('hidden');
       return;
     }
@@ -1758,6 +1778,7 @@
     this._updateEnergyUI();
     this._updateMagicUI();
     this._updateWindUI();
+    this._updateStageUI();
   };
 
   GameApp.prototype._loop = function (now) {
@@ -1783,10 +1804,22 @@
       if (this.mode === 'playing') {
         this.elapsedTime += dt;
         this.level.update(dt, speedFactor, this.carpet.x);
+        if (this.currentLevel === 5 && this.level.stageTransition && this.elPortalBanner && !this.level.portalOpened) {
+          var stInfo = this.level.getStageInfo();
+          this.sound.playGateOpen();
+          this.elPortalBanner.innerHTML =
+            '<strong>Stage ' + stInfo.number + ' / ' + stInfo.total + ':</strong> ' + stInfo.name;
+          this.elPortalBanner.classList.remove('hidden');
+          if (this.portalBannerTimer) global.clearTimeout(this.portalBannerTimer);
+          var selfSt = this;
+          this.portalBannerTimer = global.setTimeout(function () {
+            selfSt.elPortalBanner.classList.add('hidden');
+          }, 3400);
+        }
       }
 
-      // Sample smooth Wind Zone force in Levels 2 & 4 (returns calm 0,0 in Levels 1 & 3)
-      if (this.mode === 'playing' && (this.currentLevel === 2 || this.currentLevel === 4)) {
+      // Sample smooth Wind Zone force in Levels 2, 4 & 5 (returns calm 0,0 in Levels 1 & 3)
+      if (this.mode === 'playing' && (this.currentLevel === 2 || this.currentLevel === 4 || this.currentLevel === 5)) {
         this.activeWind = this.level.getWindForceAt(this.carpet.x, this.carpet.y);
       } else {
         this.activeWind = { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };

@@ -1701,3 +1701,17 @@ kbd {
     margin-top: 12px;
   }
 }
+
+/* ==================== LEVEL 5 STAGE INDICATOR ==================== */
+.hud-stage-pill {
+  border-color: rgba(255, 224, 122, 0.56);
+  background: rgba(44, 34, 72, 0.78);
+}
+
+.hud-stage-pill .hud-label {
+  color: #ffe585;
+}
+
+.hud-stage-pill .hud-value {
+  color: #fff7d4;
+}

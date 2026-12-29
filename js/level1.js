@@ -39,6 +39,71 @@
     { gapX: 380, type: 'platform', yRatio: 0.28, size: 1.0, moveAxis: 'x', moveSpeed: 1.12, moveRangeX: 78 }
   ];
 
+  // Level 5: Sky Temple — Ultimate Staged Obstacle Course (4 escalating stages)
+  // Combines moving clouds, floating temples, rocks, platforms, wind zones,
+  // rotating gates, crystal barriers, narrow flying paths & cycling lightning
+  // while keeping generous gaps and reaction time so every stage stays fair.
+  var LEVEL5_STAGE_INFO = {
+    1: { number: 1, name: 'Sunlit Approach', distance: 0, speedMul: 0.94, rotMul: 0.88 },
+    2: { number: 2, name: 'Wind & Blades', distance: 2000, speedMul: 1.00, rotMul: 0.98 },
+    3: { number: 3, name: 'Storm Gauntlet', distance: 4400, speedMul: 1.06, rotMul: 1.06 },
+    4: { number: 4, name: 'Celestial Trial', distance: 7200, speedMul: 1.12, rotMul: 1.12 }
+  };
+
+  var LEVEL5_STAGES = {
+    // Stage 1: Warm-up rhythm — gentle moving clouds, temple shrine, moving platform & wide narrow path
+    1: [
+      { gapX: 0, stage: 1, type: 'cloud', yRatio: 0.34, size: 1.0, moveAxis: 'y', moveSpeed: 1.02, moveAmp: 30 },
+      { gapX: 410, stage: 1, type: 'island', yRatio: 0.68, size: 0.96, moveAxis: 'y', moveSpeed: 0.72, moveAmp: 20 },
+      { gapX: 420, stage: 1, type: 'platform', yRatio: 0.36, size: 1.0, moveAxis: 'x', moveSpeed: 1.06, moveRangeX: 64 },
+      { gapX: 430, stage: 1, type: 'barrier', yRatio: 0.52, gapRatio: 0.48, size: 1.0, moveAxis: 'none' }
+    ],
+    // Stage 2: Wind & Blades — adds smooth rotating gates & varied moving speeds
+    2: [
+      { gapX: 400, stage: 2, type: 'cloud', yRatio: 0.66, size: 1.02, moveAxis: 'y', moveSpeed: 1.28, moveAmp: 36 },
+      { gapX: 420, stage: 2, type: 'gate', yRatio: 0.46, size: 1.0, rotSpeed: 0.82, armLen: 82, moveAxis: 'none' },
+      { gapX: 410, stage: 2, type: 'rock', yRatio: 0.32, size: 1.0, moveAxis: 'y', moveSpeed: 1.38, moveAmp: 34 },
+      { gapX: 420, stage: 2, type: 'barrier', yRatio: 0.40, gapRatio: 0.44, size: 1.0, moveAxis: 'none' },
+      { gapX: 410, stage: 2, type: 'platform', yRatio: 0.68, size: 1.0, moveAxis: 'x', moveSpeed: 1.24, moveRangeX: 70 }
+    ],
+    // Stage 3: Storm Gauntlet — tighter narrow paths, counter-rotating gate & moving sky hazards
+    3: [
+      { gapX: 395, stage: 3, type: 'cloud', yRatio: 0.30, size: 1.04, moveAxis: 'y', moveSpeed: 1.48, moveAmp: 40 },
+      { gapX: 420, stage: 3, type: 'barrier', yRatio: 0.58, gapRatio: 0.41, size: 1.0, moveAxis: 'none' },
+      { gapX: 425, stage: 3, type: 'gate', yRatio: 0.48, size: 1.02, rotSpeed: -1.04, armLen: 86, moveAxis: 'none' },
+      { gapX: 400, stage: 3, type: 'island', yRatio: 0.70, size: 0.98, moveAxis: 'y', moveSpeed: 0.94, moveAmp: 26 },
+      { gapX: 410, stage: 3, type: 'rock', yRatio: 0.34, size: 1.02, moveAxis: 'y', moveSpeed: 1.62, moveAmp: 38 }
+    ],
+    // Stage 4: Celestial Trial — full synthesis with generous fair spacing between elements
+    4: [
+      { gapX: 405, stage: 4, type: 'barrier', yRatio: 0.42, gapRatio: 0.39, size: 1.0, moveAxis: 'none' },
+      { gapX: 435, stage: 4, type: 'gate', yRatio: 0.52, size: 1.04, rotSpeed: 1.18, armLen: 86, moveAxis: 'none' },
+      { gapX: 410, stage: 4, type: 'cloud', yRatio: 0.32, size: 1.04, moveAxis: 'y', moveSpeed: 1.60, moveAmp: 42 },
+      { gapX: 415, stage: 4, type: 'platform', yRatio: 0.66, size: 1.02, moveAxis: 'x', moveSpeed: 1.42, moveRangeX: 74 },
+      { gapX: 435, stage: 4, type: 'gate', yRatio: 0.44, size: 1.02, rotSpeed: -1.16, armLen: 84, moveAxis: 'none' },
+      { gapX: 410, stage: 4, type: 'island', yRatio: 0.68, size: 1.0, moveAxis: 'y', moveSpeed: 1.0, moveAmp: 26 }
+    ]
+  };
+
+  var LEVEL5_PATTERN = []
+    .concat(LEVEL5_STAGES[1])
+    .concat(LEVEL5_STAGES[2])
+    .concat(LEVEL5_STAGES[3])
+    .concat(LEVEL5_STAGES[4]);
+
+  var LIGHTNING_ZONE_BLUEPRINT_L5 = [
+    { offsetIdx: 0, phaseOffset: 0.25 },
+    { offsetIdx: 1, phaseOffset: 1.95 },
+    { offsetIdx: 2, phaseOffset: 3.40 }
+  ];
+
+  var WIND_ZONE_BLUEPRINT_L5 = [
+    { offsetX: 1.0, yRatio: 0.48, w: 230, h: 185, dir: 'right' },
+    { offsetX: 2.0, yRatio: 0.52, w: 215, h: 210, dir: 'up' },
+    { offsetX: 3.0, yRatio: 0.48, w: 220, h: 205, dir: 'down' },
+    { offsetX: 4.0, yRatio: 0.50, w: 230, h: 180, dir: 'left' }
+  ];
+
   // Level 4: Storm Kingdom moving storm clouds, floating keeps, rocks, platforms, gates & barriers.
   var LEVEL4_PATTERN = [
     { gapX: 0, type: 'cloud', yRatio: 0.32, size: 1.04, moveAxis: 'y', moveSpeed: 1.32, moveAmp: 38 },
@@ -318,9 +383,9 @@
       crystalCount: CRYSTAL_BLUEPRINT_L3.length,
       requiresAllCrystals: true,
       requiresAllGates: false,
-      scrollSpeed: 220,
-      gapMultiplier: 0.86,
-      pattern: LEVEL3_PATTERN,
+      scrollSpeed: 196,
+      gapMultiplier: 1.02,
+      pattern: LEVEL5_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L3
     }
   };
@@ -369,6 +434,10 @@
     this.collectedStars = 0;
     this.collectedCoins = 0;
     this.collectedCrystals = 0;
+    this.currentStage = 1;
+    this.totalStages = this.levelNumber === 5 ? 4 : 1;
+    this.stagePatternIndex = 0;
+    this.stageTransition = false;
     this.distance = 0;
     this.time = 0;
     this.baseScrollSpeed = lc.scrollSpeed;
@@ -424,6 +493,7 @@
       passed: false,
       hitFlash: 0,
       seed: (id * 1.37) % 10,
+      stage: def.stage || 1,
       colliders: []
     };
 
@@ -476,8 +546,10 @@
       ];
     } else if (obs.type === 'barrier') {
       var play = this._getPlayableSpan();
-      // Guarantee every narrow path gap remains strictly playable (>= 142px, scales gently with viewport)
-      var minPlayableGap = Math.max(142, 165 * this._getScale());
+      // Guarantee every narrow path gap remains strictly playable (>= 142px; >= 148px in Level 5!)
+      var minPlayableGap = this.levelNumber === 5
+        ? Math.max(148, 172 * this._getScale())
+        : Math.max(142, 165 * this._getScale());
       var gapH = Math.max(minPlayableGap, play.span * (obs.gapRatio || 0.42));
       obs.width = 66 * s;
       obs.height = play.span;
@@ -592,18 +664,26 @@
 
   Level1SkyGarden.prototype._buildLightningZones = function () {
     this.lightningZones = [];
-    if (this.levelNumber !== 4) return;
+    if (this.levelNumber !== 4 && this.levelNumber !== 5) return;
     var s = this._getScale();
-    var firstX = Math.max(this.width * 0.88, 640);
-    var spacing = this.width < 640 ? 480 : 680;
+    var isL5 = this.levelNumber === 5;
+    var blueprint = isL5 ? LIGHTNING_ZONE_BLUEPRINT_L5 : LIGHTNING_ZONE_BLUEPRINT_L4;
+    var firstX = isL5 ? Math.max(this.width * 1.05, 860) : Math.max(this.width * 0.88, 640);
+    var spacing = isL5
+      ? (this.width < 640 ? 580 : 790)
+      : (this.width < 640 ? 480 : 680);
 
-    for (var i = 0; i < LIGHTNING_ZONE_BLUEPRINT_L4.length; i += 1) {
-      var bp = LIGHTNING_ZONE_BLUEPRINT_L4[i];
+    for (var i = 0; i < blueprint.length; i += 1) {
+      var bp = blueprint[i];
+      var lx = firstX + i * spacing;
+      if (isL5) {
+        lx = this._nudgeAwayFromBarriers(lx);
+      }
       var z = {
         id: i + 1,
         type: 'lightning',
-        x: firstX + i * spacing,
-        halfW: 24 * s,
+        x: lx,
+        halfW: (isL5 ? 22 : 24) * s,
         scale: s,
         cycleTime: bp.phaseOffset % LIGHTNING_CYCLE_DUR,
         state: 'idle', // 'idle' | 'warning' | 'active'
@@ -615,6 +695,21 @@
       this._syncLightningState(z);
       this.lightningZones.push(z);
     }
+  };
+
+  Level1SkyGarden.prototype._nudgeAwayFromBarriers = function (x) {
+    // Prevent lightning columns from overlapping narrow barrier passages so players never get trapped unfairly
+    var adjusted = x;
+    for (var pass = 0; pass < 2; pass += 1) {
+      for (var i = 0; i < this.obstacles.length; i += 1) {
+        var obs = this.obstacles[i];
+        if (obs.type !== 'barrier') continue;
+        if (Math.abs(adjusted - obs.x) < 165) {
+          adjusted = obs.x + 195;
+        }
+      }
+    }
+    return adjusted;
   };
 
   Level1SkyGarden.prototype._syncLightningState = function (z) {
@@ -635,14 +730,18 @@
 
   Level1SkyGarden.prototype._buildWindZones = function () {
     this.windZones = [];
-    if (this.levelNumber !== 2 && this.levelNumber !== 4) return;
+    if (this.levelNumber !== 2 && this.levelNumber !== 4 && this.levelNumber !== 5) return;
     var play = this._getPlayableSpan();
     var s = this._getScale();
-    var firstX = Math.max(this.width * 0.78, 520);
-    var spacing = this.width < 640 ? 440 : 620;
+    var isL5 = this.levelNumber === 5;
+    var bpList = isL5 ? WIND_ZONE_BLUEPRINT_L5 : WIND_ZONE_BLUEPRINT;
+    var firstX = isL5 ? Math.max(this.width * 0.92, 680) : Math.max(this.width * 0.78, 520);
+    var spacing = isL5
+      ? (this.width < 640 ? 540 : 730)
+      : (this.width < 640 ? 440 : 620);
 
-    for (var i = 0; i < WIND_ZONE_BLUEPRINT.length; i += 1) {
-      var bp = WIND_ZONE_BLUEPRINT[i];
+    for (var i = 0; i < bpList.length; i += 1) {
+      var bp = bpList[i];
       this.windZones.push(this._createWindZone(bp, firstX + i * spacing, play, s, i + 1));
     }
   };
@@ -677,7 +776,7 @@
   };
 
   Level1SkyGarden.prototype.getWindForceAt = function (cx, cy) {
-    if ((this.levelNumber !== 2 && this.levelNumber !== 4) || this.windZones.length === 0) {
+    if ((this.levelNumber !== 2 && this.levelNumber !== 4 && this.levelNumber !== 5) || this.windZones.length === 0) {
       return { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
     }
 
@@ -833,16 +932,20 @@
     this.collectedCrystals = 0;
     this.collectedCrystalIds = {};
     this.crystalBonusAwarded = false;
+    this.currentStage = 1;
+    this.totalStages = this.levelNumber === 5 ? 4 : 1;
+    this.stagePatternIndex = 0;
+    this.stageTransition = false;
     this.distance = 0;
     this.time = 0;
 
-    var pattern = lc.pattern || LEVEL1_PATTERN;
+    var pattern = this.levelNumber === 5 ? LEVEL5_STAGES[1] : (lc.pattern || LEVEL1_PATTERN);
     var spawnX = Math.max(this.width * 0.96, this.width + 80);
     var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     for (var i = 0; i < 6; i += 1) {
       var def = pattern[this.patternIndex % pattern.length];
       this.patternIndex += 1;
-      if (i > 0) spawnX += def.gapX * spacingMul;
+      if (i > 0) spawnX += Math.max(310, def.gapX || 390) * spacingMul;
       this.obstacles.push(this._createObstacle(def, spawnX));
     }
 
@@ -985,30 +1088,64 @@
     return true;
   };
 
+  Level1SkyGarden.prototype.getStageInfo = function () {
+    if (this.levelNumber !== 5) {
+      return { number: 1, total: 1, name: this.levelName, speedMul: 1.0, rotMul: 1.0 };
+    }
+    var info = LEVEL5_STAGE_INFO[this.currentStage] || LEVEL5_STAGE_INFO[1];
+    return {
+      number: info.number,
+      total: 4,
+      name: info.name,
+      speedMul: info.speedMul,
+      rotMul: info.rotMul
+    };
+  };
+
+  Level1SkyGarden.prototype._computeStageForDistance = function (dist) {
+    if (dist >= LEVEL5_STAGE_INFO[4].distance) return 4;
+    if (dist >= LEVEL5_STAGE_INFO[3].distance) return 3;
+    if (dist >= LEVEL5_STAGE_INFO[2].distance) return 2;
+    return 1;
+  };
+
   Level1SkyGarden.prototype.getDifficultyRamp = function () {
-    // Gradually ramps from 1.0 to 1.18 in Level 3 & 4 over 14,000px while staying strictly playable
+    // Level 5 uses its 4 curated stages for smooth escalating challenge; L3 & L4 ramp gently over 14,000px.
     if (this.levelNumber < 3) return 1.0;
+    if (this.levelNumber === 5) return this.getStageInfo().speedMul;
     return 1 + Math.min(0.18, (this.distance / 14000) * 0.18);
   };
 
   Level1SkyGarden.prototype.update = function (dt, speedFactor, carpetX) {
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
-    var pattern = lc.pattern || LEVEL1_PATTERN;
     var ramp = this.getDifficultyRamp();
+    var rotRamp = this.levelNumber === 5 ? this.getStageInfo().rotMul : ramp;
     var speed = this.baseScrollSpeed * (speedFactor || 1) * ramp;
     this.time += dt;
     this.distance += speed * dt;
+    this.stageTransition = false;
+    if (this.levelNumber === 5 && !this.portalOpened) {
+      var nextStage = this._computeStageForDistance(this.distance);
+      if (nextStage > this.currentStage) {
+        this.currentStage = nextStage;
+        this.stagePatternIndex = 0;
+        this.stageTransition = true;
+      }
+    }
+    var pattern = this.levelNumber === 5
+      ? (LEVEL5_STAGES[this.currentStage] || LEVEL5_STAGES[1])
+      : (lc.pattern || LEVEL1_PATTERN);
     var spacingMul = (this.width < 640 ? 0.88 : 1.04) * (lc.gapMultiplier || 1.0);
     var rightmostX = this.width;
     var play = this._getPlayableSpan();
     var i, obs, st;
 
-    // 1. Update obstacles (Level 1 stays stationary; L2 moves smoothly; L3 adds rotating gates & gradual ramp!)
+    // 1. Update obstacles (Level 1 stays stationary; L2 moves smoothly; L3+ adds rotating gates & staged ramp!)
     for (i = 0; i < this.obstacles.length; i += 1) {
       obs = this.obstacles[i];
       obs.baseX -= speed * dt;
       if (obs.type === 'gate') {
-        obs.angle += (obs.rotSpeed || 0.85) * ramp * dt;
+        obs.angle += (obs.rotSpeed || 0.85) * rotRamp * dt;
       }
       this._applyObstacleMotion(obs);
       if (obs.hitFlash > 0) {
@@ -1030,9 +1167,16 @@
       if (offLeftEdge) {
         this.obstacles.splice(i, 1);
         if (!this.portalOpened) {
-          var def = pattern[this.patternIndex % pattern.length];
-          this.patternIndex += 1;
-          var nextX = Math.max(this.width + 130, rightmostX + Math.max(310, def.gapX) * spacingMul);
+          var def;
+          if (this.levelNumber === 5) {
+            def = pattern[this.stagePatternIndex % pattern.length];
+            this.stagePatternIndex += 1;
+          } else {
+            def = pattern[this.patternIndex % pattern.length];
+            this.patternIndex += 1;
+          }
+          var minGap = this.levelNumber === 5 ? 385 : 310;
+          var nextX = Math.max(this.width + 130, rightmostX + Math.max(minGap, def.gapX || minGap) * spacingMul);
           this.obstacles.push(this._createObstacle(def, nextX));
           rightmostX = nextX;
         }
@@ -1091,8 +1235,14 @@
       this._syncLightningState(lz);
       if (lz.x + lz.halfW < -90) {
         if (!this.portalOpened) {
-          var lzSpacing = this.width < 640 ? 490 : 690;
-          lz.x = Math.max(this.width + 140, rightmostLzX + lzSpacing);
+          var lzSpacing = this.levelNumber === 5
+            ? (this.width < 640 ? 580 : 790)
+            : (this.width < 640 ? 490 : 690);
+          var nextLzX = Math.max(this.width + 150, rightmostLzX + lzSpacing);
+          if (this.levelNumber === 5) {
+            nextLzX = this._nudgeAwayFromBarriers(nextLzX);
+          }
+          lz.x = nextLzX;
           rightmostLzX = lz.x;
         } else {
           this.lightningZones.splice(i, 1);
@@ -1777,6 +1927,7 @@
       ctx.translate(obs.x, obs.y);
       if (obs.type === 'cloud') {
         if (this.levelNumber === 3) this._drawCaveMistCloud(ctx, obs, time);
+        else if (this.levelNumber === 5) this._drawGoldenTempestCloud(ctx, obs, time);
         else this._drawStormCloud(ctx, obs, time);
       } else if (obs.type === 'rock') {
         if (this.levelNumber === 3) this._drawCrystalRockObstacle(ctx, obs, time);
@@ -2423,6 +2574,67 @@
     }
   };
 
+  Level1SkyGarden.prototype._drawGoldenTempestCloud = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    var glow = ctx.createRadialGradient(0, 0, 10 * s, 0, 0, 80 * s);
+    glow.addColorStop(0, flash > 0 ? 'rgba(255, 115, 95, 0.52)' : 'rgba(255, 224, 130, 0.38)');
+    glow.addColorStop(1, 'rgba(255, 200, 96, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(0, 2 * s, 80 * s, 48 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    var puffs = [
+      { x: -38 * s, y: 8 * s, r: 28 * s },
+      { x: -16 * s, y: -12 * s, r: 32 * s },
+      { x: 14 * s, y: -10 * s, r: 31 * s },
+      { x: 38 * s, y: 8 * s, r: 27 * s },
+      { x: 0, y: 12 * s, r: 29 * s }
+    ];
+
+    // Deep royal-slate underbelly for crisp contrast against golden sky
+    ctx.fillStyle = flash > 0 ? '#a84255' : '#434a78';
+    ctx.beginPath();
+    for (var i = 0; i < puffs.length; i += 1) {
+      ctx.moveTo(puffs[i].x + puffs[i].r, puffs[i].y + 5 * s);
+      ctx.arc(puffs[i].x, puffs[i].y + 5 * s, puffs[i].r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Warm sunlit ivory-gold midtone puffs
+    ctx.fillStyle = flash > 0 ? '#e36978' : '#7b78a8';
+    ctx.beginPath();
+    for (i = 0; i < puffs.length; i += 1) {
+      ctx.moveTo(puffs[i].x + puffs[i].r * 0.94, puffs[i].y);
+      ctx.arc(puffs[i].x, puffs[i].y, puffs[i].r * 0.94, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Radiant champagne-gold cloud crowns
+    ctx.fillStyle = flash > 0 ? '#ffd0c7' : '#ffe8a8';
+    ctx.beginPath();
+    ctx.arc(-16 * s, -17 * s, 20 * s, 0, Math.PI * 2);
+    ctx.arc(14 * s, -15 * s, 19 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle animated gold-cyan celestial spark beneath the cloud
+    var sparkPulse = Math.sin(time * 5.0 + obs.seed);
+    if (sparkPulse > 0.25 || flash > 0.2) {
+      ctx.strokeStyle = sparkPulse > 0.65 ? '#9cf8ff' : '#ffe066';
+      ctx.lineWidth = Math.max(1.5, 2.6 * s);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4 * s, 4 * s);
+      ctx.lineTo(6 * s, 15 * s);
+      ctx.lineTo(-2 * s, 20 * s);
+      ctx.lineTo(6 * s, 32 * s);
+      ctx.stroke();
+    }
+  };
+
   Level1SkyGarden.prototype._drawSkyRock = function (ctx, obs, time) {
     var s = obs.scale;
     var flash = obs.hitFlash;
@@ -2888,17 +3100,23 @@
       ctx.fillRect(-24, badgeY + 6, 48 * lz.warnProgress, 3.5);
     } else {
       // ACTIVE DANGEROUS LIGHTNING STRIKE COLUMN
+      var isTempleBolt = this.levelNumber === 5;
       var flashPulse = 0.72 + 0.28 * Math.sin(time * 42 + lz.boltSeed);
       var aura = ctx.createLinearGradient(-hw * 1.9, 0, hw * 1.9, 0);
-      aura.addColorStop(0, 'rgba(98, 212, 255, 0)');
-      aura.addColorStop(0.5, 'rgba(138, 232, 255, ' + (0.62 * flashPulse).toFixed(3) + ')');
-      aura.addColorStop(1, 'rgba(98, 212, 255, 0)');
+      aura.addColorStop(0, isTempleBolt ? 'rgba(255, 224, 110, 0)' : 'rgba(98, 212, 255, 0)');
+      aura.addColorStop(
+        0.5,
+        isTempleBolt
+          ? 'rgba(255, 232, 130, ' + (0.66 * flashPulse).toFixed(3) + ')'
+          : 'rgba(138, 232, 255, ' + (0.62 * flashPulse).toFixed(3) + ')'
+      );
+      aura.addColorStop(1, isTempleBolt ? 'rgba(255, 224, 110, 0)' : 'rgba(98, 212, 255, 0)');
       ctx.fillStyle = aura;
       ctx.fillRect(-hw * 1.9, 0, hw * 3.8, h);
 
-      // Jagged multi-segment white-cyan lightning bolt spine
+      // Jagged multi-segment white-cyan/gold lightning bolt spine
       var segs = 12;
-      ctx.strokeStyle = 'rgba(120, 226, 255, 0.9)';
+      ctx.strokeStyle = isTempleBolt ? 'rgba(116, 240, 255, 0.92)' : 'rgba(120, 226, 255, 0.9)';
       ctx.lineWidth = Math.max(8, 14 * s);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -2916,7 +3134,7 @@
       ctx.stroke();
 
       // Blinding white inner bolt core
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = isTempleBolt ? '#fffef0' : '#ffffff';
       ctx.lineWidth = Math.max(3, 5.2 * s);
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
@@ -2927,7 +3145,11 @@
     }
 
     // Overhead storm generator cloud cap grounding every lightning zone
-    ctx.fillStyle = lz.state === 'active' ? '#6ca8e8' : lz.state === 'warning' ? '#585a8c' : '#2a3052';
+    if (this.levelNumber === 5) {
+      ctx.fillStyle = lz.state === 'active' ? '#ffe594' : lz.state === 'warning' ? '#b89fd4' : '#4d588a';
+    } else {
+      ctx.fillStyle = lz.state === 'active' ? '#6ca8e8' : lz.state === 'warning' ? '#585a8c' : '#2a3052';
+    }
     ctx.beginPath();
     ctx.arc(-hw * 0.75, 18 * s, 26 * s, 0, Math.PI * 2);
     ctx.arc(0, 12 * s, 32 * s, 0, Math.PI * 2);
@@ -3409,6 +3631,7 @@
     // Drawn in local coords translated to (obs.x, obs.y)
     var s = obs.scale;
     var flash = obs.hitFlash;
+    var isTemple = this.levelNumber === 5;
     var halfW = obs.width * 0.44;
     var topBottomLocal = obs.gapTop - obs.y;
     var botTopLocal = obs.gapBottom - obs.y;
@@ -3419,69 +3642,88 @@
     var gapMidY = (topBottomLocal + botTopLocal) * 0.5;
     var gapPulse = 0.25 + 0.14 * Math.sin(time * 4.2 + obs.seed);
     var safeGrad = ctx.createLinearGradient(-halfW * 2, gapMidY, halfW * 2, gapMidY);
-    safeGrad.addColorStop(0, 'rgba(98, 232, 255, 0)');
-    safeGrad.addColorStop(0.5, 'rgba(98, 232, 255, ' + gapPulse.toFixed(3) + ')');
-    safeGrad.addColorStop(1, 'rgba(98, 232, 255, 0)');
+    safeGrad.addColorStop(0, isTemple ? 'rgba(255, 228, 128, 0)' : 'rgba(98, 232, 255, 0)');
+    safeGrad.addColorStop(
+      0.5,
+      (isTemple ? 'rgba(255, 228, 128, ' : 'rgba(98, 232, 255, ') + gapPulse.toFixed(3) + ')'
+    );
+    safeGrad.addColorStop(1, isTemple ? 'rgba(255, 228, 128, 0)' : 'rgba(98, 232, 255, 0)');
     ctx.fillStyle = safeGrad;
     ctx.fillRect(-halfW * 1.4, topBottomLocal, halfW * 2.8, botTopLocal - topBottomLocal);
 
-    // 2. Upper obsidian-and-crystal stalactite barrier pillar
+    // 2. Upper barrier pillar (gold-marble in Sky Temple, obsidian-crystal in Cave)
     if (topH > 0) {
       var uGrad = ctx.createLinearGradient(-halfW, 0, halfW, 0);
-      uGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
-      uGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
-      uGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      if (isTemple) {
+        uGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#f2e8d2');
+        uGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#9c8c9c');
+        uGrad.addColorStop(1, flash > 0 ? '#78223a' : '#4a3d5e');
+      } else {
+        uGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
+        uGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
+        uGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      }
       ctx.fillStyle = uGrad;
       ctx.fillRect(-halfW, topBottomLocal - topH, halfW * 2, topH);
 
-      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#b47aff';
+      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : (isTemple ? '#ffd870' : '#b47aff');
       ctx.lineWidth = Math.max(1.6, 2.4 * s);
       ctx.strokeRect(-halfW, topBottomLocal - topH, halfW * 2, topH);
 
-      // Glowing pink/blue crystal teeth framing the top edge of the narrow gap
-      this._drawMiniCrystal(ctx, -halfW * 0.55, topBottomLocal, 14 * s, 26 * s, Math.PI - 0.12, '#ff73c8', 'rgba(255,255,255,0.55)');
+      // Glowing crystal teeth framing the top edge of the narrow gap
+      this._drawMiniCrystal(ctx, -halfW * 0.55, topBottomLocal, 14 * s, 26 * s, Math.PI - 0.12, isTemple ? '#ffd866' : '#ff73c8', 'rgba(255,255,255,0.55)');
       this._drawMiniCrystal(ctx, 0, topBottomLocal, 18 * s, 32 * s, Math.PI, '#62e8ff', 'rgba(255,255,255,0.55)');
-      this._drawMiniCrystal(ctx, halfW * 0.55, topBottomLocal, 14 * s, 24 * s, Math.PI + 0.12, '#b47aff', 'rgba(255,255,255,0.5)');
+      this._drawMiniCrystal(ctx, halfW * 0.55, topBottomLocal, 14 * s, 24 * s, Math.PI + 0.12, isTemple ? '#ffd866' : '#b47aff', 'rgba(255,255,255,0.5)');
     }
 
-    // 3. Lower obsidian-and-crystal stalagmite barrier pillar
+    // 3. Lower barrier pillar
     if (botH > 0) {
       var lGrad = ctx.createLinearGradient(-halfW, 0, halfW, 0);
-      lGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
-      lGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
-      lGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      if (isTemple) {
+        lGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#f2e8d2');
+        lGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#9c8c9c');
+        lGrad.addColorStop(1, flash > 0 ? '#78223a' : '#4a3d5e');
+      } else {
+        lGrad.addColorStop(0, flash > 0 ? '#ffc4d4' : '#3d2c70');
+        lGrad.addColorStop(0.5, flash > 0 ? '#d94c6f' : '#251a4c');
+        lGrad.addColorStop(1, flash > 0 ? '#78223a' : '#120c29');
+      }
       ctx.fillStyle = lGrad;
       ctx.fillRect(-halfW, botTopLocal, halfW * 2, botH);
 
-      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : '#62e8ff';
+      ctx.strokeStyle = flash > 0 ? '#ffe0e8' : (isTemple ? '#ffd870' : '#62e8ff');
       ctx.lineWidth = Math.max(1.6, 2.4 * s);
       ctx.strokeRect(-halfW, botTopLocal, halfW * 2, botH);
 
-      this._drawMiniCrystal(ctx, -halfW * 0.55, botTopLocal, 14 * s, 24 * s, -0.1, '#b47aff', 'rgba(255,255,255,0.5)');
-      this._drawMiniCrystal(ctx, 0, botTopLocal, 18 * s, 32 * s, 0, '#ff73c8', 'rgba(255,255,255,0.55)');
-      this._drawMiniCrystal(ctx, halfW * 0.55, botTopLocal, 14 * s, 24 * s, 0.12, '#62e8ff', 'rgba(255,255,255,0.55)');
+      this._drawMiniCrystal(ctx, -halfW * 0.55, botTopLocal, 14 * s, 24 * s, -0.1, isTemple ? '#ffd866' : '#b47aff', 'rgba(255,255,255,0.5)');
+      this._drawMiniCrystal(ctx, 0, botTopLocal, 18 * s, 32 * s, 0, isTemple ? '#62e8ff' : '#ff73c8', 'rgba(255,255,255,0.55)');
+      this._drawMiniCrystal(ctx, halfW * 0.55, botTopLocal, 14 * s, 24 * s, 0.12, isTemple ? '#ffd866' : '#62e8ff', 'rgba(255,255,255,0.55)');
     }
 
-    // Subtle chevron hint right inside the safe passage
-    ctx.strokeStyle = 'rgba(170, 250, 255, 0.72)';
+    // Subtle animated chevron hint right inside the safe passage
+    var chevDrift = Math.sin(time * 4.5 + obs.seed) * 4 * s;
+    ctx.strokeStyle = isTemple ? 'rgba(255, 244, 178, 0.85)' : 'rgba(170, 250, 255, 0.72)';
     ctx.lineWidth = Math.max(1.5, 2.2 * s);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(6 * s, gapMidY - 8 * s);
-    ctx.lineTo(-4 * s, gapMidY);
-    ctx.lineTo(6 * s, gapMidY + 8 * s);
+    ctx.moveTo(6 * s + chevDrift, gapMidY - 8 * s);
+    ctx.lineTo(-4 * s + chevDrift, gapMidY);
+    ctx.lineTo(6 * s + chevDrift, gapMidY + 8 * s);
     ctx.stroke();
   };
 
   Level1SkyGarden.prototype._drawRotatingGate = function (ctx, obs, time) {
     var s = obs.scale;
     var flash = obs.hitFlash;
+    var isTemple = this.levelNumber === 5;
     var r = obs.armLen;
 
     // Subtle dashed outer rotation path ring so players read the hazard envelope immediately
     ctx.save();
-    ctx.strokeStyle = flash > 0 ? 'rgba(255, 118, 128, 0.6)' : 'rgba(180, 122, 255, 0.36)';
+    ctx.strokeStyle = flash > 0
+      ? 'rgba(255, 118, 128, 0.6)'
+      : (isTemple ? 'rgba(255, 224, 120, 0.48)' : 'rgba(180, 122, 255, 0.36)');
     ctx.lineWidth = Math.max(1.4, 2.0 * s);
     ctx.setLineDash([8 * s, 10 * s]);
     ctx.beginPath();
@@ -3492,11 +3734,31 @@
     // Rotate the twin crystal blade gate smoothly at exact collision angle!
     ctx.rotate(obs.angle);
 
+    // Smooth angular motion trail arcs in Sky Temple so rotation direction reads instantaneously
+    if (isTemple && flash <= 0) {
+      var trailDir = (obs.rotSpeed || 1) >= 0 ? -1 : 1;
+      ctx.strokeStyle = 'rgba(255, 232, 130, 0.32)';
+      ctx.lineWidth = Math.max(2, 5.5 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.96, trailDir > 0 ? 0 : -0.48, trailDir > 0 ? 0.48 : 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.96, Math.PI + (trailDir > 0 ? 0 : -0.48), Math.PI + (trailDir > 0 ? 0.48 : 0));
+      ctx.stroke();
+    }
+
     // Glowing blade aura behind both opposing crystal arms
     var bladeGrad = ctx.createLinearGradient(-r, 0, r, 0);
-    bladeGrad.addColorStop(0, flash > 0 ? '#ffd6de' : '#62e8ff');
-    bladeGrad.addColorStop(0.5, flash > 0 ? '#ff647d' : '#b47aff');
-    bladeGrad.addColorStop(1, flash > 0 ? '#ffd6de' : '#ff73c8');
+    if (isTemple) {
+      bladeGrad.addColorStop(0, flash > 0 ? '#ffd6de' : '#62f5ff');
+      bladeGrad.addColorStop(0.5, flash > 0 ? '#ff647d' : '#ffd85c');
+      bladeGrad.addColorStop(1, flash > 0 ? '#ffd6de' : '#62f5ff');
+    } else {
+      bladeGrad.addColorStop(0, flash > 0 ? '#ffd6de' : '#62e8ff');
+      bladeGrad.addColorStop(0.5, flash > 0 ? '#ff647d' : '#b47aff');
+      bladeGrad.addColorStop(1, flash > 0 ? '#ffd6de' : '#ff73c8');
+    }
 
     ctx.strokeStyle = bladeGrad;
     ctx.lineWidth = (obs.bladeThick || 11) * 1.9;
@@ -3593,6 +3855,46 @@
       ctx.fillText(label, 0, 16);
 
       ctx.restore();
+    }
+
+    // Also warn for approaching lightning zones in Level 4 & 5 when telegraphing off/near right edge
+    if (this.levelNumber >= 4) {
+      for (var li = 0; li < this.lightningZones.length; li += 1) {
+        var lz = this.lightningZones[li];
+        if (lz.state === 'idle' || lz.x < this.width - 28 || lz.x > this.width + 380) continue;
+        var lPulse = 0.68 + 0.32 * Math.sin(time * 13 + lz.boltSeed);
+        ctx.save();
+        ctx.translate(this.width - 42, Math.max(104, 122));
+        ctx.globalAlpha = lPulse;
+        ctx.fillStyle = 'rgba(26, 20, 52, 0.88)';
+        ctx.strokeStyle = lz.state === 'active' ? '#9efcff' : '#ffd966';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(-24, -22, 48, 44, 12);
+        } else {
+          ctx.rect(-24, -22, 48, 44);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = lz.state === 'active' ? '#9efcff' : '#ffd966';
+        ctx.beginPath();
+        ctx.moveTo(2, -13);
+        ctx.lineTo(-5, 0);
+        ctx.lineTo(1, 0);
+        ctx.lineTo(-2, 11);
+        ctx.lineTo(6, -2);
+        ctx.lineTo(0, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fff8dc';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BOLT', 0, 18);
+        ctx.restore();
+      }
     }
   };
 

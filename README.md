@@ -2,7 +2,11 @@
 
 A 2D fantasy game built with **HTML5**, **CSS3**, and **JavaScript (Canvas 2D)**.
 
-## Features (Phases 1–21)
+## Features (Phases 1–22)
+- **Level 5: Ultimate Obstacle Course (Phase 22)**:
+  - **4 Escalating Stages** inside Level 5 Sky Temple (**Sunlit Approach**, **Wind & Blades**, **Storm Gauntlet**, **Celestial Trial**) with smooth speed/rotation scaling and a live HUD **Stage** indicator (`1 / 4` → `4 / 4`) plus stage transition banners.
+  - Combines **moving golden tempest clouds**, **wind zones** (Updraft/Downdraft/Tailwind/Headwind), **rotating celestial gates** with angular glow trails, **gold-marble crystal barriers & narrow flying paths** (guaranteed `>= 148px` playable gap), and **cycling golden-cyan lightning strikes** with anti-overlap protection against narrow gaps.
+  - Right-edge warning badges for approaching **GATE**, **PATH**, and **BOLT** hazards, fair obstacle spacing, and full collision/shield verification.
 - **Level 5: Sky Temple — Golden Fantasy Finale (Phase 21)**:
   - Radiant sapphire-to-champagne-gold sky with glowing giant sun, **sacred rotating sun halo rings**, and **floating golden sky lanterns**.
   - **Floating Golden Sky Temples** featuring stepped ivory-and-gold marble terraces, **fluted golden pillars**, sweeping gold dome roofs crowned with sun spires, glowing cyan sanctuary cores, hanging eaves lanterns, and **twin magical cascading waterfalls**.
