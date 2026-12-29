@@ -14,11 +14,19 @@
     level4Unlocked: false,
     level4Completed: false,
     level5Unlocked: false,
+    level5Completed: false,
     bestScoreL1: 0,
     bestScoreL2: 0,
     bestScoreL3: 0,
     bestScoreL4: 0,
-    bestScoreL5: 0
+    bestScoreL5: 0,
+    totalStarsCollected: 0,
+    totalCoinsCollected: 0,
+    totalCrystalsCollected: 0,
+    totalObstaclesCleared: 0,
+    totalFlightSeconds: 0,
+    totalGuardianDodges: 0,
+    gamesCompleted: 0
   };
 
   var DEFAULT_SETTINGS = {
@@ -461,20 +469,19 @@
       // Strictly ensure Level 5 can only be unlocked once Level 4 is completed
       result.level5Unlocked = result.level4Completed && raw.level5Unlocked;
     }
-    if (typeof raw.bestScoreL1 === 'number' && isFinite(raw.bestScoreL1)) {
-      result.bestScoreL1 = Math.max(0, Math.round(raw.bestScoreL1));
+    if (typeof raw.level5Completed === 'boolean') {
+      result.level5Completed = result.level4Completed && raw.level5Completed;
     }
-    if (typeof raw.bestScoreL2 === 'number' && isFinite(raw.bestScoreL2)) {
-      result.bestScoreL2 = Math.max(0, Math.round(raw.bestScoreL2));
-    }
-    if (typeof raw.bestScoreL3 === 'number' && isFinite(raw.bestScoreL3)) {
-      result.bestScoreL3 = Math.max(0, Math.round(raw.bestScoreL3));
-    }
-    if (typeof raw.bestScoreL4 === 'number' && isFinite(raw.bestScoreL4)) {
-      result.bestScoreL4 = Math.max(0, Math.round(raw.bestScoreL4));
-    }
-    if (typeof raw.bestScoreL5 === 'number' && isFinite(raw.bestScoreL5)) {
-      result.bestScoreL5 = Math.max(0, Math.round(raw.bestScoreL5));
+    var numKeys = [
+      'bestScoreL1', 'bestScoreL2', 'bestScoreL3', 'bestScoreL4', 'bestScoreL5',
+      'totalStarsCollected', 'totalCoinsCollected', 'totalCrystalsCollected',
+      'totalObstaclesCleared', 'totalFlightSeconds', 'totalGuardianDodges', 'gamesCompleted'
+    ];
+    for (var k = 0; k < numKeys.length; k += 1) {
+      var key = numKeys[k];
+      if (typeof raw[key] === 'number' && isFinite(raw[key])) {
+        result[key] = Math.max(0, Math.round(raw[key]));
+      }
     }
     return result;
   }

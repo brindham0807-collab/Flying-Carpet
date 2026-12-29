@@ -140,11 +140,14 @@
     this.elTouchControls = document.getElementById('touch-controls');
 
     this.elModalGameOver = document.getElementById('modal-gameover');
+    this.elGoEyebrow = document.getElementById('gameover-eyebrow');
     this.elGoAvoided = document.getElementById('go-avoided');
     this.elGoDistance = document.getElementById('go-distance');
     this.elGoTime = document.getElementById('go-time');
 
     this.elModalComplete = document.getElementById('modal-complete');
+    this.elVictoryPanel = this.elModalComplete ? this.elModalComplete.querySelector('.victory-panel') : null;
+    this.elCompleteTitle = document.getElementById('complete-title');
     this.elVictoryFx = document.getElementById('victory-fx');
     this.elCompleteEyebrow = document.getElementById('complete-eyebrow');
     this.elCompleteLead = document.getElementById('complete-lead');
@@ -159,7 +162,22 @@
     this.elWinBonus = document.getElementById('win-bonus');
     this.elWinTime = document.getElementById('win-time');
     this.elWinUnlockNote = document.getElementById('win-unlock-note');
+    this.elGrandVictorySection = document.getElementById('grand-victory-section');
+    this.elGvTotalScore = document.getElementById('gv-total-score');
+    this.elGvBestL1 = document.getElementById('gv-best-l1');
+    this.elGvBestL2 = document.getElementById('gv-best-l2');
+    this.elGvBestL3 = document.getElementById('gv-best-l3');
+    this.elGvBestL4 = document.getElementById('gv-best-l4');
+    this.elGvBestL5 = document.getElementById('gv-best-l5');
+    this.elGvTotalStars = document.getElementById('gv-total-stars');
+    this.elGvTotalCoins = document.getElementById('gv-total-coins');
+    this.elGvTotalCrystals = document.getElementById('gv-total-crystals');
+    this.elGvTotalCleared = document.getElementById('gv-total-cleared');
+    this.elGvTotalDodged = document.getElementById('gv-total-dodged');
+    this.elGvGamesWon = document.getElementById('gv-games-won');
     this.elBtnNextLevel = document.getElementById('btn-next-level');
+    this.elBtnPlayAgain = document.getElementById('btn-play-again');
+    this.elBtnPauseSound = document.getElementById('btn-pause-sound');
 
     this.elModalL2Intro = document.getElementById('modal-level2-intro');
     this.elModalL3Intro = document.getElementById('modal-level3-intro');
@@ -292,6 +310,15 @@
     this._onClick('btn-resume', function () {
       self.sound.playClick();
       self.resumeFlight();
+    });
+    this._onClick('btn-pause-restart', function () {
+      self.sound.playStart();
+      self.startFlight(self.currentLevel);
+    });
+    this._onClick('btn-pause-sound', function () {
+      self.settings.sound = !self.settings.sound;
+      self._applySettings();
+      if (self.settings.sound) self.sound.playClick();
     });
     this._onClick('btn-pause-settings', function () {
       self.sound.playClick();
@@ -789,6 +816,9 @@
     } else {
       this.elIconSoundOn.classList.add('hidden');
       this.elIconSoundOff.classList.remove('hidden');
+    }
+    if (this.elBtnPauseSound) {
+      this.elBtnPauseSound.textContent = this.settings.sound ? 'Sound: On' : 'Sound: Off';
     }
   };
 
@@ -1337,7 +1367,7 @@
     if (!this.elVictoryFx) return;
     this.elVictoryFx.innerHTML = '';
     var colors = ['#ffe066', '#7ef7e8', '#ff82d0', '#b89eff', '#ffffff', '#62e8ff'];
-    var count = this.currentLevel >= 4 ? 56 : this.currentLevel >= 3 ? 44 : 34;
+    var count = this.currentLevel >= 5 ? 80 : this.currentLevel >= 4 ? 56 : this.currentLevel >= 3 ? 44 : 34;
     var frag = document.createDocumentFragment();
     for (var i = 0; i < count; i += 1) {
       var piece = document.createElement('span');
@@ -1494,9 +1524,18 @@
     this.score = finalScore;
     if (this.elScore) this.elScore.textContent = String(finalScore);
 
-    // Update persistent progression: unlock L2 after L1, L3 after L2, and L4 strictly after L3!
+    // Always accumulate campaign statistics across all completed levels
+    this.progress.totalStarsCollected = (this.progress.totalStarsCollected || 0) + (this.level.collectedStars || 0);
+    this.progress.totalCoinsCollected = (this.progress.totalCoinsCollected || 0) + (this.level.collectedCoins || 0);
+    this.progress.totalCrystalsCollected = (this.progress.totalCrystalsCollected || 0) + (this.level.collectedCrystals || 0);
+    this.progress.totalObstaclesCleared = (this.progress.totalObstaclesCleared || 0) + (this.level.avoidedCount || 0);
+    this.progress.totalFlightSeconds = (this.progress.totalFlightSeconds || 0) + Math.round(this.elapsedTime || 0);
+    this.progress.totalGuardianDodges = (this.progress.totalGuardianDodges || 0) + (this.level.guardianWavesDodged || 0);
+
+    // Update persistent progression: unlock L2 after L1 ... L5 after L4, and mark Grand Finale won!
     var unlockedMsg = '';
     var isNewBest = false;
+    var isGrandFinale = this.currentLevel === 5;
     if (this.currentLevel === 1) {
       if (!this.progress.level2Unlocked) unlockedMsg = 'Level 2: Windy Valley Unlocked!';
       this.progress.level1Completed = true;
@@ -1530,6 +1569,9 @@
         isNewBest = true;
       }
     } else if (this.currentLevel === 5) {
+      this.progress.level5Completed = true;
+      this.progress.gamesCompleted = (this.progress.gamesCompleted || 0) + 1;
+      unlockedMsg = 'All 5 Realms Mastered! Campaign Complete!';
       if (finalScore > this.progress.bestScoreL5) {
         this.progress.bestScoreL5 = finalScore;
         isNewBest = true;
@@ -1538,13 +1580,49 @@
     cfg.saveProgress(this.progress);
     this._syncLevelSelectorUI();
 
+    if (this.elVictoryPanel) {
+      this.elVictoryPanel.classList.toggle('grand-finale', isGrandFinale);
+    }
+    if (this.elCompleteTitle) {
+      this.elCompleteTitle.textContent = isGrandFinale ? 'Grand Victory!' : 'Level Completed!';
+    }
     if (this.elCompleteEyebrow) {
-      this.elCompleteEyebrow.textContent = 'Level ' + this.currentLevel + ' \u2022 ' + this.level.levelName;
+      this.elCompleteEyebrow.textContent = isGrandFinale
+        ? 'g0437 Flying Carpet \u2022 All 5 Realms Complete'
+        : 'Level ' + this.currentLevel + ' \u2022 ' + this.level.levelName;
     }
     if (this.elCompleteLead) {
-      this.elCompleteLead.textContent = this.level.requiresAllCrystals
-        ? 'You gathered all ' + this.level.totalStars + ' stars & ' + this.level.totalCrystals + ' crystals and escaped through the Exit Portal!'
-        : 'You gathered all ' + this.level.totalStars + ' glowing stars and soared through the Finish Portal!';
+      this.elCompleteLead.textContent = isGrandFinale
+        ? 'You cleared every realm, passed the Golden Gate, earned the Sky Guardian\u2019s blessing, and mastered the skies!'
+        : this.level.requiresAllCrystals
+          ? 'You gathered all ' + this.level.totalStars + ' stars & ' + this.level.totalCrystals + ' crystals and escaped through the Exit Portal!'
+          : 'You gathered all ' + this.level.totalStars + ' glowing stars and soared through the Finish Portal!';
+    }
+    if (this.elGrandVictorySection) {
+      this.elGrandVictorySection.classList.toggle('hidden', !isGrandFinale);
+      if (isGrandFinale) {
+        var totalBest =
+          (this.progress.bestScoreL1 || 0) +
+          (this.progress.bestScoreL2 || 0) +
+          (this.progress.bestScoreL3 || 0) +
+          (this.progress.bestScoreL4 || 0) +
+          (this.progress.bestScoreL5 || 0);
+        if (this.elGvTotalScore) this.elGvTotalScore.textContent = String(totalBest);
+        if (this.elGvBestL1) this.elGvBestL1.textContent = String(this.progress.bestScoreL1 || 0);
+        if (this.elGvBestL2) this.elGvBestL2.textContent = String(this.progress.bestScoreL2 || 0);
+        if (this.elGvBestL3) this.elGvBestL3.textContent = String(this.progress.bestScoreL3 || 0);
+        if (this.elGvBestL4) this.elGvBestL4.textContent = String(this.progress.bestScoreL4 || 0);
+        if (this.elGvBestL5) this.elGvBestL5.textContent = String(this.progress.bestScoreL5 || 0);
+        if (this.elGvTotalStars) this.elGvTotalStars.textContent = String(this.progress.totalStarsCollected || 0);
+        if (this.elGvTotalCoins) this.elGvTotalCoins.textContent = String(this.progress.totalCoinsCollected || 0);
+        if (this.elGvTotalCrystals) this.elGvTotalCrystals.textContent = String(this.progress.totalCrystalsCollected || 0);
+        if (this.elGvTotalCleared) this.elGvTotalCleared.textContent = String(this.progress.totalObstaclesCleared || 0);
+        if (this.elGvTotalDodged) this.elGvTotalDodged.textContent = String(this.progress.totalGuardianDodges || 0);
+        if (this.elGvGamesWon) this.elGvGamesWon.textContent = String(this.progress.gamesCompleted || 0);
+      }
+    }
+    if (this.elBtnPlayAgain) {
+      this.elBtnPlayAgain.textContent = isGrandFinale ? 'Replay Sky Temple' : 'Play Again';
     }
     if (this.elWinScore) this.elWinScore.textContent = String(finalScore);
     if (this.elWinBestBadge) this.elWinBestBadge.classList.toggle('hidden', !isNewBest);
@@ -1592,6 +1670,9 @@
     this.sound.setAmbienceActive(false);
     this._updateTouchVisibility();
 
+    if (this.elGoEyebrow) {
+      this.elGoEyebrow.textContent = 'Level ' + this.currentLevel + ' \u2022 ' + this.level.levelName;
+    }
     if (this.elGoAvoided) this.elGoAvoided.textContent = String(this.level.avoidedCount);
     if (this.elGoDistance) this.elGoDistance.textContent = Math.round(this.level.distance / 18) + ' m';
     if (this.elGoTime) this.elGoTime.textContent = Math.round(this.elapsedTime) + 's';

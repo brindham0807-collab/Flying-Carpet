@@ -1734,3 +1734,104 @@ kbd {
 .hud-puzzle-pill.gate-timer-urgent .hud-value {
   color: #ffd8cf;
 }
+
+/* ==================== GRAND VICTORY SCREEN & CREDITS ==================== */
+.victory-panel {
+  max-height: min(92vh, 840px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.victory-panel.grand-finale {
+  width: min(94vw, 500px);
+  border-color: rgba(255, 224, 118, 0.72);
+  box-shadow: 0 24px 64px rgba(10, 12, 36, 0.65), 0 0 42px rgba(255, 214, 102, 0.28);
+}
+
+.grand-victory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.campaign-total-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 216, 102, 0.18), rgba(116, 240, 232, 0.14));
+  border: 1px solid rgba(255, 224, 128, 0.42);
+}
+
+.campaign-total-val {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #fff6c2;
+  font-variant-numeric: tabular-nums;
+}
+
+.realm-scores-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.realm-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(255, 248, 220, 0.07);
+  border: 1px solid rgba(255, 224, 150, 0.22);
+  font-size: 0.72rem;
+  color: var(--gold-300);
+}
+
+.realm-chip strong {
+  font-size: 0.88rem;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.credits-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 18, 48, 0.62);
+  border: 1px solid rgba(255, 224, 138, 0.26);
+  text-align: center;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.credits-title {
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe588;
+}
+
+.credits-card strong {
+  color: #fff5c7;
+}
+
+.credits-thanks {
+  margin-top: 4px;
+  color: #9efcff;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .realm-scores-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

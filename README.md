@@ -2,7 +2,11 @@
 
 A 2D fantasy game built with **HTML5**, **CSS3**, and **JavaScript (Canvas 2D)**.
 
-## Features (Phases 1–24)
+## Features (Phases 1–25 — Complete Edition)
+- **Final Game Completion, Pause Controls & Grand Victory Screen (Phase 25)**:
+  - Complete **Pause menu** featuring **Resume**, **Restart Level**, **Sound On/Off**, **Settings**, **Instructions**, and **Return to Title**.
+  - Full **`localStorage` progress saving & sequential unlocking** across all 5 realms (`L1 → L2 → L3 → L4 → L5`), per-level best scores, and cumulative campaign statistics (total stars, coins, crystals, obstacles cleared, flight time, Guardian waves dodged, and victories).
+  - **Grand Victory Screen** on completing Level 5: Sky Temple with animated golden confetti, campaign total best score, L1–L5 realm score badges, cumulative stats, and **Credits**.
 - **Level 5: Magical Guardian Challenge (Phase 24)**:
   - Once all 12 stars, 6 crystals, and the Golden Gate are cleared, the animated **Celestial Sky Guardian** descends to protect the Sky Temple exit (6 sweeping light wings, rotating sacred rune halo, glowing chest crystal, floating sun crown, and telegraph charge orb).
   - Releases **6 waves** across 3 fair alternating patterns (targeted crescent, twin split arcs with safe middle corridor, and high-low fan) that players dodge using carpet controls, Boost, and Magic Shield (`+100 pts` per wave dodged!).

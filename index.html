@@ -108,7 +108,7 @@
           </button>
         </nav>
 
-        <div class="phase-badge">Level 1 &bull; Sky Garden</div>
+        <div class="phase-badge">5 Realms &bull; Complete Edition</div>
       </div>
     </main>
 
@@ -271,6 +271,8 @@
         <p class="modal-lead">Your carpet hovers calmly amidst the clouds.</p>
         <div class="modal-actions-stack">
           <button id="btn-resume" type="button" class="btn btn-primary">Resume Flight</button>
+          <button id="btn-pause-restart" type="button" class="btn btn-secondary">Restart Level</button>
+          <button id="btn-pause-sound" type="button" class="btn btn-secondary">Sound: On</button>
           <button id="btn-pause-settings" type="button" class="btn btn-secondary">Settings</button>
           <button id="btn-pause-instructions" type="button" class="btn btn-secondary">Instructions</button>
           <button id="btn-return-menu" type="button" class="btn btn-ghost">Return to Title</button>
@@ -282,7 +284,7 @@
     <section id="modal-gameover" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
       <div class="modal-backdrop"></div>
       <div class="modal-panel modal-compact">
-        <p class="eyebrow">Level 1 &bull; Sky Garden</p>
+        <p id="gameover-eyebrow" class="eyebrow">Level 1 &bull; Sky Garden</p>
         <h2 id="gameover-title" class="modal-title">Out of Lives</h2>
         <p class="modal-lead">The sky winds caught your carpet! Rest a moment and take flight again.</p>
         <div class="stats-grid">
@@ -354,6 +356,55 @@
 
         <div id="win-unlock-note" class="unlock-note hidden">
           Level 2: Windy Valley Unlocked!
+        </div>
+
+        <div id="grand-victory-section" class="grand-victory-section hidden" aria-label="Campaign Statistics and Credits">
+          <div class="campaign-total-bar">
+            <span class="stat-label">Total Campaign Best</span>
+            <span id="gv-total-score" class="campaign-total-val">0</span>
+          </div>
+
+          <div class="realm-scores-grid" aria-label="Best scores by level">
+            <div class="realm-chip"><span>L1</span><strong id="gv-best-l1">0</strong></div>
+            <div class="realm-chip"><span>L2</span><strong id="gv-best-l2">0</strong></div>
+            <div class="realm-chip"><span>L3</span><strong id="gv-best-l3">0</strong></div>
+            <div class="realm-chip"><span>L4</span><strong id="gv-best-l4">0</strong></div>
+            <div class="realm-chip"><span>L5</span><strong id="gv-best-l5">0</strong></div>
+          </div>
+
+          <div class="stats-grid stats-grid-3">
+            <div class="stat-box">
+              <span class="stat-label">Total Stars</span>
+              <span id="gv-total-stars" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Coins</span>
+              <span id="gv-total-coins" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Crystals</span>
+              <span id="gv-total-crystals" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Cleared</span>
+              <span id="gv-total-cleared" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Waves Dodged</span>
+              <span id="gv-total-dodged" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Victories</span>
+              <span id="gv-games-won" class="stat-value">0</span>
+            </div>
+          </div>
+
+          <div class="credits-card">
+            <p class="credits-title">Credits</p>
+            <p><strong>g0437 Flying Carpet</strong> &bull; HTML5, CSS3 &amp; Canvas 2D</p>
+            <p>Design, Gameplay, Worlds &amp; Procedural Audio &bull; Built for Desktop &amp; Mobile</p>
+            <p class="credits-thanks">Thank you for flying across all 5 magical realms!</p>
+          </div>
         </div>
 
         <div class="modal-actions-stack">
@@ -467,9 +518,8 @@
 
         <div class="modal-body">
           <p class="modal-lead">
-            Fly through <strong>Level 1: Sky Garden</strong>, dodge stationary storm clouds, sky rocks, and floating islands,
-            and collect all <strong>5 glowing stars</strong> (+100 pts each) to unlock the <strong>Finish Portal</strong>.
-            You have <strong>3 lives</strong>!
+            Soar across <strong>5 magical realms</strong> &mdash; <em>Sky Garden</em>, <em>Windy Valley</em>, <em>Crystal Cave</em>, <em>Storm Kingdom</em>, and <em>Sky Temple</em>!
+            Dodge hazards, collect stars, coins &amp; crystals, trigger switches, defeat the Sky Guardian, and save your progress automatically.
           </p>
 
           <div class="instructions-grid">
