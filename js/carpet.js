@@ -2,18 +2,44 @@
 (function (global) {
   'use strict';
 
+  function expLerp(current, target, rate, dt) {
+    var factor = 1 - Math.exp(-rate * dt);
+    return current + (target - current) * factor;
+  }
+
+  function clamp(value, min, max) {
+    return value < min ? min : value > max ? max : value;
+  }
+
   function FlyingCarpet(x, y) {
     this.x = x || 320;
     this.y = y || 300;
     this.vx = 0;
     this.vy = 0;
     this.tilt = 0;
+    this.stretchX = 1;
+    this.squashY = 1;
+    this.wavePhase = 0;
     this.time = 0;
     this.scale = 1;
     this.boostAmount = 0;
+    this.speedRatio = 0;
+    this.windOffset = 0;
     this.particles = [];
     this.ribbon = [];
     this.emitAccum = 0;
+    this.lastBounds = { left: 60, right: 1220, top: 80, bottom: 650 };
+    this.boundaryHit = { left: false, right: false, top: false, bottom: false };
+    this.slipstreams = [];
+    for (var i = 0; i < 6; i += 1) {
+      this.slipstreams.push({
+        ox: (Math.random() - 0.5) * 140,
+        oy: (Math.random() - 0.5) * 68,
+        len: 26 + Math.random() * 34,
+        speed: 0.7 + Math.random() * 0.7,
+        alpha: 0.35 + Math.random() * 0.45
+      });
+    }
   }
 
   FlyingCarpet.prototype.resetPosition = function (x, y) {
@@ -22,116 +48,224 @@
     this.vx = 0;
     this.vy = 0;
     this.tilt = 0;
+    this.stretchX = 1;
+    this.squashY = 1;
+    this.boostAmount = 0;
+    this.speedRatio = 0;
     this.ribbon = [];
+    this.particles = [];
+    this.boundaryHit = { left: false, right: false, top: false, bottom: false };
+  };
+
+  FlyingCarpet.prototype.getSafeBounds = function (bounds) {
+    var w = Math.max(320, bounds.width || 1280);
+    var h = Math.max(240, bounds.height || 720);
+    var insets = bounds.insets || { top: 0, right: 0, bottom: 0, left: 0 };
+
+    // Account for half carpet length (64), back tassels (~26), tilt margin, and nose glow
+    var halfWidth = 88 * this.scale;
+    var halfHeight = 36 * this.scale;
+
+    var minX = Math.max(halfWidth, insets.left + halfWidth * 0.9);
+    var maxX = Math.min(w - halfWidth, w - insets.right - halfWidth * 0.9);
+    var minY = Math.max(halfHeight + 12, insets.top + halfHeight);
+    var maxY = Math.min(h - halfHeight - 12, h - insets.bottom - halfHeight);
+
+    // Ensure valid range even on very tiny viewports
+    if (minX > maxX) {
+      var midX = w * 0.5;
+      minX = midX;
+      maxX = midX;
+    }
+    if (minY > maxY) {
+      var midY = h * 0.5;
+      minY = midY;
+      maxY = midY;
+    }
+
+    return { left: minX, right: maxX, top: minY, bottom: maxY };
+  };
+
+  FlyingCarpet.prototype.getDirectionLabel = function () {
+    var speed = Math.hypot(this.vx, this.vy);
+    if (speed < 28) return 'Hover';
+    var angle = Math.atan2(this.vy, this.vx) * (180 / Math.PI);
+    if (angle >= -22.5 && angle < 22.5) return 'East';
+    if (angle >= 22.5 && angle < 67.5) return 'SE';
+    if (angle >= 67.5 && angle < 112.5) return 'South';
+    if (angle >= 112.5 && angle < 157.5) return 'SW';
+    if (angle >= -67.5 && angle < -22.5) return 'NE';
+    if (angle >= -112.5 && angle < -67.5) return 'North';
+    if (angle >= -157.5 && angle < -112.5) return 'NW';
+    return 'West';
   };
 
   FlyingCarpet.prototype.update = function (dt, bounds, input, mode, sensitivity, quality, style) {
     this.time += dt;
-    var w = bounds.width;
-    var h = bounds.height;
-    this.scale = Math.max(0.72, Math.min(1.18, Math.min(w, h) / 680));
+    var w = Math.max(320, bounds.width || 1280);
+    var h = Math.max(240, bounds.height || 720);
+    this.scale = clamp(Math.min(w, h) / 680, 0.68, 1.18);
+
+    var safe = this.getSafeBounds(bounds);
+    this.lastBounds = safe;
 
     var boosting = !!(mode === 'playing' && input.boost);
-    var targetBoost = boosting ? 1 : 0;
-    this.boostAmount += (targetBoost - this.boostAmount) * Math.min(1, dt * 8);
+    this.boostAmount = expLerp(this.boostAmount, boosting ? 1 : 0, 8.5, dt);
+
+    var sens = clamp((sensitivity || 100) / 100, 0.6, 1.5);
+    var maxSpeed = (boosting ? 470 : 320) * sens;
+    var isActivelySteering = false;
+
+    this.boundaryHit.left = false;
+    this.boundaryHit.right = false;
+    this.boundaryHit.top = false;
+    this.boundaryHit.bottom = false;
 
     if (mode === 'menu') {
-      // Gentle showcase figure-8 hovering above the center-left sky
+      // Graceful figure-8 hovering showcase on the title screen
       var anchorX = w < 640 ? w * 0.5 : w * 0.27;
-      var anchorY = w < 640 ? h * 0.2 : h * 0.52;
-      var targetX = anchorX + Math.sin(this.time * 0.65) * Math.min(34, w * 0.05);
+      var anchorY = w < 640 ? h * 0.19 : h * 0.52;
+      var targetX = anchorX + Math.sin(this.time * 0.65) * Math.min(36, w * 0.05);
       var targetY = anchorY + Math.sin(this.time * 1.3) * 18;
-      var dx = targetX - this.x;
-      var dy = targetY - this.y;
-      this.vx = dx * 3.0;
-      this.vy = dy * 3.0;
+      this.vx = expLerp(this.vx, (targetX - this.x) * 3.1, 7.0, dt);
+      this.vy = expLerp(this.vy, (targetY - this.y) * 3.1, 7.0, dt);
       this.x += this.vx * dt;
       this.y += this.vy * dt;
     } else if (mode === 'playing') {
-      var sens = (sensitivity || 100) / 100;
-      var maxSpeed = (boosting ? 470 : 300) * sens;
-      var targetVx = 0;
-      var targetVy = 0;
+      var dirX = 0;
+      var dirY = 0;
+      var pullStrength = 1;
 
-      if (input.pointerActive) {
-        var pdx = input.pointerX - this.x;
-        var pdy = input.pointerY - this.y;
-        var dist = Math.hypot(pdx, pdy);
-        if (dist > 8) {
-          var pull = Math.min(1, dist / 95);
-          targetVx = (pdx / dist) * maxSpeed * pull;
-          targetVy = (pdy / dist) * maxSpeed * pull;
+      // Priority 1: Keyboard / D-pad / analog thumbstick movement
+      if (input.padActive && (Math.abs(input.moveX) > 0.04 || Math.abs(input.moveY) > 0.04)) {
+        dirX = input.moveX;
+        dirY = input.moveY;
+        var padLen = Math.hypot(dirX, dirY);
+        if (padLen > 1) {
+          dirX /= padLen;
+          dirY /= padLen;
+          pullStrength = 1;
+        } else {
+          pullStrength = padLen;
+          dirX /= padLen;
+          dirY /= padLen;
         }
+        isActivelySteering = true;
       } else {
         var ix = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         var iy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
         if (ix !== 0 || iy !== 0) {
           var len = Math.hypot(ix, iy);
-          targetVx = (ix / len) * maxSpeed;
-          targetVy = (iy / len) * maxSpeed;
+          dirX = ix / len;
+          dirY = iy / len;
+          isActivelySteering = true;
+        } else if (input.pointerActive) {
+          // Smooth pointer follow when dragging directly on the canvas
+          var pdx = input.pointerX - this.x;
+          var pdy = input.pointerY - this.y;
+          var dist = Math.hypot(pdx, pdy);
+          if (dist > 10) {
+            dirX = pdx / dist;
+            dirY = pdy / dist;
+            pullStrength = Math.min(1, dist / 110);
+            isActivelySteering = true;
+          }
         }
       }
 
-      // Smooth magical momentum
-      var accel = Math.min(1, dt * (boosting ? 7.5 : 5.8));
-      this.vx += (targetVx - this.vx) * accel;
-      this.vy += (targetVy - this.vy) * accel;
+      var targetVx = isActivelySteering ? dirX * maxSpeed * pullStrength : 0;
+      var targetVy = isActivelySteering ? dirY * maxSpeed * pullStrength : 0;
+
+      // Snappy acceleration while steering, silky glide decay when coasting
+      var responseRate = isActivelySteering ? (boosting ? 9.2 : 7.4) : 4.2;
+      this.vx = expLerp(this.vx, targetVx, responseRate, dt);
+      this.vy = expLerp(this.vy, targetVy, responseRate, dt);
+
+      // Clean near-zero deadband so carpet settles gracefully
+      if (!isActivelySteering) {
+        if (Math.abs(this.vx) < 0.8) this.vx = 0;
+        if (Math.abs(this.vy) < 0.8) this.vy = 0;
+      }
 
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
-      // Soft hovering wave while cruising
-      this.y += Math.sin(this.time * 2.6) * 12 * dt;
+      // Gentle buoyant hover wave overlaid without drifting out of bounds
+      var hoverDrift = Math.sin(this.time * 2.5) * (isActivelySteering ? 7 : 14);
+      this.y += hoverDrift * dt;
 
-      // Comfortable safe sky bounds
-      var marginX = 68 * this.scale;
-      var marginYTop = Math.max(84, 72 * this.scale);
-      var marginYBottom = 74 * this.scale;
-      if (this.x < marginX) {
-        this.x = marginX;
-        this.vx = Math.max(0, this.vx);
-      } else if (this.x > w - marginX) {
-        this.x = w - marginX;
-        this.vx = Math.min(0, this.vx);
+      // Strictly keep the carpet inside safe screen boundaries with gentle damping
+      if (this.x <= safe.left) {
+        this.x = safe.left;
+        if (this.vx < 0) this.vx = 0;
+        this.boundaryHit.left = true;
+      } else if (this.x >= safe.right) {
+        this.x = safe.right;
+        if (this.vx > 0) this.vx = 0;
+        this.boundaryHit.right = true;
       }
-      if (this.y < marginYTop) {
-        this.y = marginYTop;
-        this.vy = Math.max(0, this.vy);
-      } else if (this.y > h - marginYBottom) {
-        this.y = h - marginYBottom;
-        this.vy = Math.min(0, this.vy);
+
+      if (this.y <= safe.top) {
+        this.y = safe.top;
+        if (this.vy < 0) this.vy = 0;
+        this.boundaryHit.top = true;
+      } else if (this.y >= safe.bottom) {
+        this.y = safe.bottom;
+        if (this.vy > 0) this.vy = 0;
+        this.boundaryHit.bottom = true;
       }
     }
 
-    // Dynamic nose tilt matching vertical velocity
-    var targetTilt = Math.max(-0.34, Math.min(0.34, this.vy * 0.00095 + Math.sin(this.time * 2.2) * 0.03));
-    this.tilt += (targetTilt - this.tilt) * Math.min(1, dt * 8);
+    // Track normalized movement intensity for animations & wind effects
+    var currentSpeed = Math.hypot(this.vx, this.vy);
+    this.speedRatio = clamp(currentSpeed / 360, 0, 1.35);
+
+    // Cloth wave advances smoothly without phase jumps when speed changes
+    var waveSpeed = 6.2 + this.speedRatio * 3.8 + this.boostAmount * 4.8;
+    this.wavePhase += dt * waveSpeed;
+    this.windOffset += dt * (110 + this.speedRatio * 140 + this.boostAmount * 190);
+
+    // Expressive pitch (vertical tilt) + subtle lean when gliding left/right
+    var horizontalLean = clamp(this.vx / 480, -1, 1) * -0.055;
+    var verticalPitch = clamp(this.vy * 0.00092, -0.36, 0.36);
+    var hoverPitch = Math.sin(this.time * 2.3) * 0.028;
+    var targetTilt = clamp(verticalPitch + horizontalLean + hoverPitch, -0.38, 0.38);
+    this.tilt = expLerp(this.tilt, targetTilt, 10, dt);
+
+    // Subtle squash-and-stretch perspective animation for lively flight feel
+    var targetStretchX = 1 + clamp(this.vx / 500, -0.08, 0.11) + this.boostAmount * 0.08;
+    var targetSquashY = 1 - Math.abs(this.vy / 560) * 0.09 - this.boostAmount * 0.04;
+    this.stretchX = expLerp(this.stretchX, targetStretchX, 9, dt);
+    this.squashY = expLerp(this.squashY, targetSquashY, 9, dt);
 
     // Update magic trail ribbon points
-    var tailX = this.x - Math.cos(this.tilt) * 58 * this.scale;
-    var tailY = this.y - Math.sin(this.tilt) * 58 * this.scale;
-    var windShift = (145 + this.boostAmount * 140) * dt;
+    var tailX = this.x - Math.cos(this.tilt) * 58 * this.scale * this.stretchX;
+    var tailY = this.y - Math.sin(this.tilt) * 58 * this.scale * this.stretchX;
+    var windShift = (145 + Math.max(0, this.vx * 0.25) + this.boostAmount * 155) * dt;
     for (var r = 0; r < this.ribbon.length; r += 1) {
       this.ribbon[r].x -= windShift;
-      this.ribbon[r].life -= dt * 1.9;
+      this.ribbon[r].y += this.vy * 0.01 * dt;
+      this.ribbon[r].life -= dt * 2.0;
     }
     this.ribbon.push({ x: tailX, y: tailY, life: 1 });
-    while (this.ribbon.length > 26 || (this.ribbon.length > 0 && this.ribbon[0].life <= 0)) {
+    while (this.ribbon.length > 28 || (this.ribbon.length > 0 && this.ribbon[0].life <= 0)) {
       this.ribbon.shift();
     }
 
-    // Emit glowing stardust sparkles
-    var emitRate = (boosting ? 36 : 16) * (quality.particleScale || 1);
-    this.emitAccum += dt * emitRate;
+    // Emit glowing stardust sparkles (more vibrant when moving fast or boosting)
+    var emitRate = (14 + this.speedRatio * 12 + this.boostAmount * 28) * (quality.particleScale || 1);
+    this.emitAccum = Math.min(8, this.emitAccum + dt * emitRate);
+    var maxParticles = Math.round(110 * (quality.particleScale || 1)) + 20;
     while (this.emitAccum >= 1) {
       this.emitAccum -= 1;
+      if (this.particles.length >= maxParticles) break;
       var colors = style.trail;
       this.particles.push({
-        x: tailX + (Math.random() - 0.5) * 16 * this.scale,
+        x: tailX + (Math.random() - 0.5) * 18 * this.scale,
         y: tailY + (Math.random() - 0.5) * 20 * this.scale,
-        vx: -85 - Math.random() * (boosting ? 150 : 75),
-        vy: (Math.random() - 0.5) * 44,
-        size: (boosting ? 3.5 : 2.5) + Math.random() * 3.2,
+        vx: -80 - Math.max(0, this.vx * 0.22) - Math.random() * (boosting ? 150 : 75),
+        vy: -this.vy * 0.14 + (Math.random() - 0.5) * 42,
+        size: (boosting ? 3.5 : 2.3) + Math.random() * 3.1,
         life: 1,
         decay: 0.9 + Math.random() * 0.85,
         star: Math.random() < 0.55,
@@ -140,13 +274,12 @@
       });
     }
 
-    // Update particles
     for (var i = this.particles.length - 1; i >= 0; i -= 1) {
       var p = this.particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= p.decay * dt;
-      p.spin += dt * 2.5;
+      p.spin += dt * 2.6;
       if (p.life <= 0) {
         this.particles.splice(i, 1);
       }
@@ -163,10 +296,10 @@
       for (var r = 1; r < this.ribbon.length; r += 1) {
         var prev = this.ribbon[r - 1];
         var curr = this.ribbon[r];
-        var alpha = Math.max(0, curr.life) * (0.28 + this.boostAmount * 0.28);
+        var alpha = Math.max(0, curr.life) * (0.26 + this.speedRatio * 0.08 + this.boostAmount * 0.28);
         ctx.strokeStyle = style.trail[0];
-        ctx.globalAlpha = alpha;
-        ctx.lineWidth = Math.max(1, (14 + this.boostAmount * 10) * curr.life * s);
+        ctx.globalAlpha = Math.min(0.75, alpha);
+        ctx.lineWidth = Math.max(1, (13 + this.boostAmount * 11) * curr.life * s);
         ctx.beginPath();
         ctx.moveTo(prev.x, prev.y);
         ctx.lineTo(curr.x, curr.y);
@@ -191,14 +324,33 @@
     }
     ctx.restore();
 
-    // 3. Carpet body + aura + waving weave + fluttering tassels
+    // 3. Carpet body + wind slipstreams + aura + waving weave + tassels
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.tilt);
-    ctx.scale(s, s);
+    ctx.scale(s * this.stretchX, s * this.squashY);
+
+    // Subtle wind slipstream lines during fast cruise or boost
+    var streamIntensity = clamp((this.speedRatio - 0.35) * 0.8 + this.boostAmount * 0.9, 0, 1);
+    if (streamIntensity > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 250, 228, ' + (streamIntensity * 0.42).toFixed(3) + ')';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      for (var wIdx = 0; wIdx < this.slipstreams.length; wIdx += 1) {
+        var sl = this.slipstreams[wIdx];
+        var sx = 72 - ((this.windOffset * sl.speed + wIdx * 47) % 190);
+        ctx.globalAlpha = sl.alpha * streamIntensity;
+        ctx.beginPath();
+        ctx.moveTo(sx, sl.oy);
+        ctx.lineTo(sx - sl.len * (0.8 + this.boostAmount * 0.65), sl.oy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Warm enchanted aura glow
-    var auraRadius = 92 + this.boostAmount * 28;
+    var auraRadius = 92 + this.speedRatio * 12 + this.boostAmount * 30;
     var aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraRadius);
     aura.addColorStop(0, style.aura);
     aura.addColorStop(1, 'rgba(255, 210, 90, 0)');
@@ -207,9 +359,8 @@
     ctx.ellipse(0, 0, auraRadius * 1.15, auraRadius * 0.56, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Wave profile for magical cloth physics
-    var waveSpeed = 6.2 + this.boostAmount * 5.2;
-    var waveAmp = 5.4 + this.boostAmount * 2.8;
+    // Flowing cloth geometry
+    var waveAmp = 4.9 + this.speedRatio * 2.2 + this.boostAmount * 2.6;
     var carpetLen = 128; // -64 to +64
     var halfLen = carpetLen * 0.5;
     var halfThick = 15;
@@ -220,15 +371,16 @@
     for (var k = 0; k <= segs; k += 1) {
       var t = k / segs;
       var lx = -halfLen + t * carpetLen;
-      var wave = Math.sin(t * Math.PI * 2.3 - this.time * waveSpeed) * waveAmp * (1.15 - t * 0.45);
-      // Slight upward curve at front nose for classic silhouette
-      var noseLift = t > 0.75 ? -Math.pow((t - 0.75) * 4, 2) * 5.5 : 0;
+      var wave = Math.sin(t * Math.PI * 2.3 - this.wavePhase) * waveAmp * (1.18 - t * 0.45);
+      // Slight billow drag when descending or climbing rapidly
+      var vertLag = clamp(-this.vy * 0.018, -8, 8) * (1 - t);
+      var noseLift = t > 0.75 ? -Math.pow((t - 0.75) * 4, 2) * 5.8 : 0;
       var taper = 1 - Math.abs(t - 0.5) * 0.24;
-      topPts.push({ x: lx, y: wave + noseLift - halfThick * taper });
-      botPts.push({ x: lx, y: wave + noseLift + halfThick * taper });
+      topPts.push({ x: lx, y: wave + vertLag + noseLift - halfThick * taper });
+      botPts.push({ x: lx, y: wave + vertLag + noseLift + halfThick * taper });
     }
 
-    // Soft drop shadow underneath carpet edge
+    // Soft floating drop shadow underneath carpet edge
     ctx.save();
     ctx.translate(0, 9);
     ctx.fillStyle = 'rgba(18, 12, 34, 0.22)';
@@ -240,9 +392,8 @@
     ctx.fill();
     ctx.restore();
 
-    // Trailing golden tassels at the back edge
+    // Trailing golden tassels reacting to speed and vertical velocity
     this._drawTassels(ctx, topPts[0].x, topPts[0].y, botPts[0].y, -1, style);
-    // Shorter decorative front corner tassels
     this._drawTassels(ctx, topPts[segs].x, topPts[segs].y, botPts[segs].y, 1, style);
 
     // Main cloth silhouette path (clip region for ornate pattern)
@@ -253,7 +404,6 @@
     for (k = segs; k >= 0; k -= 1) ctx.lineTo(botPts[k].x, botPts[k].y);
     ctx.closePath();
 
-    // Deep woven base gradient
     var baseGrad = ctx.createLinearGradient(0, -18, 0, 18);
     baseGrad.addColorStop(0, style.primary);
     baseGrad.addColorStop(0.55, style.primary);
@@ -261,7 +411,6 @@
     ctx.fillStyle = baseGrad;
     ctx.fill();
 
-    // Clip to paint ornate borders, medallion, and shimmer
     ctx.clip();
 
     // Inner contrasting border bands
@@ -292,7 +441,7 @@
     }
     ctx.stroke();
 
-    // Woven center diamond medallions along the wave
+    // Woven center diamond medallion
     var midY = (topPts[8].y + botPts[8].y) * 0.5;
     ctx.fillStyle = style.medallion;
     ctx.strokeStyle = style.gold;
@@ -306,9 +455,10 @@
     ctx.fill();
     ctx.stroke();
 
-    // Glowing core gem inside center medallion
+    // Glowing core gem inside center medallion pulsing with flight energy
+    var gemSize = 5.4 + Math.sin(this.time * 4.5) * 0.6 + this.speedRatio * 0.9 + this.boostAmount * 1.8;
     ctx.fillStyle = style.gold;
-    this._drawFourPointStar(ctx, 0, midY, 5.8 + this.boostAmount * 1.5, 0);
+    this._drawFourPointStar(ctx, 0, midY, gemSize, 0);
 
     // Side diamond accents
     var leftMidY = (topPts[3].y + botPts[3].y) * 0.5;
@@ -318,10 +468,10 @@
     this._drawDiamond(ctx, 38, rightMidY, 5, 3.8);
 
     // Sweeping enchanted silk sheen
-    var sheenX = ((this.time * 75) % 240) - 120;
+    var sheenX = ((this.time * 82) % 240) - 120;
     var sheenGrad = ctx.createLinearGradient(sheenX - 24, -20, sheenX + 24, 20);
     sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    sheenGrad.addColorStop(0.5, 'rgba(255, 250, 220, 0.34)');
+    sheenGrad.addColorStop(0.5, 'rgba(255, 250, 220, 0.36)');
     sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = sheenGrad;
     ctx.fillRect(-halfLen, -35, carpetLen, 70);
@@ -339,12 +489,12 @@
     ctx.closePath();
     ctx.stroke();
 
-    // Sparkling crown shimmer at the front leading tip
+    // Leading-edge sparkle star
     var tip = topPts[segs];
     var tipY = (tip.y + botPts[segs].y) * 0.5;
     ctx.fillStyle = '#fff9d6';
-    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(this.time * 6);
-    this._drawFourPointStar(ctx, tip.x + 2, tipY, 5 + this.boostAmount * 4.5, this.time * 1.4);
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(this.time * 6.5);
+    this._drawFourPointStar(ctx, tip.x + 2, tipY, 5 + this.speedRatio * 1.4 + this.boostAmount * 4.5, this.time * 1.4);
 
     ctx.restore();
   };
@@ -352,6 +502,7 @@
   FlyingCarpet.prototype._drawTassels = function (ctx, edgeX, topY, botY, dir, style) {
     var count = dir < 0 ? 5 : 2;
     var baseLen = dir < 0 ? 22 : 12;
+    var vertDrag = clamp(-this.vy * 0.022, -9, 9);
     ctx.save();
     ctx.strokeStyle = style.gold;
     ctx.fillStyle = style.goldDeep;
@@ -359,14 +510,20 @@
     for (var i = 0; i < count; i += 1) {
       var frac = count === 1 ? 0.5 : i / (count - 1);
       var sy = topY + (botY - topY) * frac;
-      var flutter = Math.sin(this.time * 10 + i * 1.25) * (dir < 0 ? 6.5 : 3.5);
-      var ex = edgeX + dir * (baseLen + (dir < 0 ? this.boostAmount * 9 : 0));
-      var ey = sy + flutter + (dir < 0 ? 3 : 5);
+      var flutter = Math.sin(this.wavePhase * 1.65 + i * 1.25) * (dir < 0 ? 5.8 + this.speedRatio * 2.2 : 3.2);
+      var stretch = dir < 0 ? this.speedRatio * 5 + this.boostAmount * 10 : 0;
+      var ex = edgeX + dir * (baseLen + stretch);
+      var ey = sy + flutter + vertDrag * (dir < 0 ? 1 : 0.45) + (dir < 0 ? 2.5 : 4.5);
 
       ctx.lineWidth = dir < 0 ? 2.4 : 2.0;
       ctx.beginPath();
       ctx.moveTo(edgeX, sy);
-      ctx.quadraticCurveTo(edgeX + dir * baseLen * 0.5, sy + flutter * 0.35, ex, ey);
+      ctx.quadraticCurveTo(
+        edgeX + dir * (baseLen + stretch) * 0.5,
+        sy + flutter * 0.35 + vertDrag * 0.35,
+        ex,
+        ey
+      );
       ctx.stroke();
 
       ctx.beginPath();

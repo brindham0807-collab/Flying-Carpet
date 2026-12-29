@@ -24,12 +24,20 @@
     this.world = new G.World(this.viewWidth, this.viewHeight);
     this.carpet = new G.FlyingCarpet(this.viewWidth * 0.27, this.viewHeight * 0.52);
 
+    // Track held keys by physical code/key so simultaneous WASD + Arrow presses never cancel out
+    this.keysDown = {};
+
     this.input = {
       up: false,
       down: false,
       left: false,
       right: false,
       boost: false,
+      padActive: false,
+      padPointerId: null,
+      moveX: 0,
+      moveY: 0,
+      boostPointerId: null,
       pointerActive: false,
       pointerX: 0,
       pointerY: 0,
@@ -65,8 +73,17 @@
     this.elHud = document.getElementById('hud');
     this.elAltitude = document.getElementById('hud-altitude');
     this.elSpeed = document.getElementById('hud-speed');
+    this.elHeading = document.getElementById('hud-heading');
     this.elHint = document.getElementById('flight-hint');
     this.elTouchControls = document.getElementById('touch-controls');
+
+    this.elTouchPad = document.getElementById('touch-pad');
+    this.elTouchKnob = document.getElementById('touch-knob');
+    this.elTouchUp = document.getElementById('touch-up');
+    this.elTouchDown = document.getElementById('touch-down');
+    this.elTouchLeft = document.getElementById('touch-left');
+    this.elTouchRight = document.getElementById('touch-right');
+    this.elTouchBoost = document.getElementById('touch-boost');
 
     this.elModalPause = document.getElementById('modal-pause');
     this.elModalInstructions = document.getElementById('modal-instructions');
@@ -211,7 +228,7 @@
       self._clearInputs();
     });
 
-    // Visibility change safety (avoid huge delta jumps & mute smoothly)
+    // Visibility change safety (avoid delta spikes & sticky keys)
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         self._clearInputs();
@@ -222,9 +239,10 @@
       }
     });
 
-    // Canvas pointer drag steering (mouse or touch)
+    // Canvas direct pointer drag steering (mouse or touch)
     this.canvas.addEventListener('pointerdown', function (e) {
       if (self.mode !== 'playing') return;
+      if (self.input.pointerId !== null) return;
       self.sound.unlock();
       self.input.pointerActive = true;
       self.input.pointerId = e.pointerId;
@@ -232,27 +250,23 @@
       self.input.pointerY = e.clientY;
     });
     global.addEventListener('pointermove', function (e) {
-      if (!self.input.pointerActive || e.pointerId !== self.input.pointerId) return;
-      self.input.pointerX = e.clientX;
-      self.input.pointerY = e.clientY;
+      if (self.input.pointerActive && e.pointerId === self.input.pointerId) {
+        self.input.pointerX = e.clientX;
+        self.input.pointerY = e.clientY;
+      }
     });
-    var endPointer = function (e) {
+    var endCanvasPointer = function (e) {
       if (e.pointerId === self.input.pointerId) {
         self.input.pointerActive = false;
         self.input.pointerId = null;
       }
     };
-    global.addEventListener('pointerup', endPointer);
-    global.addEventListener('pointercancel', endPointer);
+    global.addEventListener('pointerup', endCanvasPointer);
+    global.addEventListener('pointercancel', endCanvasPointer);
 
-    // Mobile on-screen controls
-    this._bindTouchButton('touch-up', 'up');
-    this._bindTouchButton('touch-down', 'down');
-    this._bindTouchButton('touch-left', 'left');
-    this._bindTouchButton('touch-right', 'right');
-    this._bindTouchButton('touch-boost', 'boost', function () {
-      self.sound.playBoost();
-    });
+    // Unified smooth multi-touch flight pad (tap arrows OR glide thumb 360 deg)
+    this._bindTouchPad();
+    this._bindBoostButton();
   };
 
   GameApp.prototype._onClick = function (id, handler) {
@@ -262,37 +276,175 @@
     }
   };
 
-  GameApp.prototype._bindTouchButton = function (id, field, onPress) {
-    var el = document.getElementById(id);
-    if (!el) return;
+  GameApp.prototype._bindTouchPad = function () {
+    var pad = this.elTouchPad;
+    if (!pad) return;
     var self = this;
 
-    var activate = function (e) {
+    var updateFromPoint = function (clientX, clientY) {
+      var rect = pad.getBoundingClientRect();
+      var cx = rect.left + rect.width * 0.5;
+      var cy = rect.top + rect.height * 0.5;
+      var maxR = Math.max(24, rect.width * 0.36);
+
+      var dx = clientX - cx;
+      var dy = clientY - cy;
+      var dist = Math.hypot(dx, dy);
+
+      // Gentle deadzone so accidental touches near center keep carpet calm
+      if (dist < 6) {
+        self.input.moveX = 0;
+        self.input.moveY = 0;
+        self._updateTouchPadVisuals(0, 0, maxR);
+        return;
+      }
+
+      var clampedDist = Math.min(maxR, dist);
+      var nx = dx / dist;
+      var ny = dy / dist;
+      // Snappy response even near outer ring for quick directional taps
+      var magnitude = Math.min(1, clampedDist / (maxR * 0.68));
+
+      self.input.moveX = nx * magnitude;
+      self.input.moveY = ny * magnitude;
+      self._updateTouchPadVisuals(nx * clampedDist, ny * clampedDist, maxR);
+    };
+
+    var releasePad = function (e) {
+      if (e && self.input.padPointerId !== null && e.pointerId !== self.input.padPointerId) {
+        return;
+      }
+      self.input.padActive = false;
+      self.input.padPointerId = null;
+      self.input.moveX = 0;
+      self.input.moveY = 0;
+      pad.classList.remove('active');
+      self._updateTouchPadVisuals(0, 0, 48);
+    };
+
+    pad.addEventListener('pointerdown', function (e) {
+      if (self.mode !== 'playing') return;
       e.preventDefault();
       e.stopPropagation();
       self.sound.unlock();
-      self.input[field] = true;
-      el.classList.add('active');
-      if (onPress) onPress();
-    };
-    var deactivate = function (e) {
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
+      if (self.input.padPointerId !== null) return;
+      self.input.padActive = true;
+      self.input.padPointerId = e.pointerId;
+      pad.classList.add('active');
+      if (typeof pad.setPointerCapture === 'function') {
+        try {
+          pad.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          // Safe fallback if pointer capture unavailable
+        }
       }
-      self.input[field] = false;
-      el.classList.remove('active');
+      updateFromPoint(e.clientX, e.clientY);
+    });
+
+    pad.addEventListener('pointermove', function (e) {
+      if (!self.input.padActive || e.pointerId !== self.input.padPointerId) return;
+      e.preventDefault();
+      updateFromPoint(e.clientX, e.clientY);
+    });
+
+    pad.addEventListener('pointerup', releasePad);
+    pad.addEventListener('pointercancel', releasePad);
+    pad.addEventListener('lostpointercapture', releasePad);
+    global.addEventListener('pointerup', releasePad);
+    global.addEventListener('pointercancel', releasePad);
+  };
+
+  GameApp.prototype._updateTouchPadVisuals = function (offsetX, offsetY) {
+    if (this.elTouchKnob) {
+      this.elTouchKnob.style.transform =
+        'translate(calc(-50% + ' + offsetX.toFixed(1) + 'px), calc(-50% + ' + offsetY.toFixed(1) + 'px))';
+    }
+    var mx = this.input.moveX;
+    var my = this.input.moveY;
+    this.elTouchUp.classList.toggle('active', my < -0.28);
+    this.elTouchDown.classList.toggle('active', my > 0.28);
+    this.elTouchLeft.classList.toggle('active', mx < -0.28);
+    this.elTouchRight.classList.toggle('active', mx > 0.28);
+  };
+
+  GameApp.prototype._bindBoostButton = function () {
+    var btn = this.elTouchBoost;
+    if (!btn) return;
+    var self = this;
+
+    var activate = function (e) {
+      if (self.mode !== 'playing') return;
+      e.preventDefault();
+      e.stopPropagation();
+      self.sound.unlock();
+      if (self.input.boostPointerId !== null) return;
+      self.input.boostPointerId = e.pointerId;
+      btn.classList.add('active');
+      self._syncKeyboardState();
+      self.sound.playBoost();
+      if (typeof btn.setPointerCapture === 'function') {
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          // Ignore
+        }
+      }
     };
 
-    el.addEventListener('pointerdown', activate);
-    el.addEventListener('pointerup', deactivate);
-    el.addEventListener('pointercancel', deactivate);
-    el.addEventListener('pointerleave', deactivate);
+    var deactivate = function (e) {
+      if (e && self.input.boostPointerId !== null && e.pointerId !== self.input.boostPointerId) {
+        return;
+      }
+      self.input.boostPointerId = null;
+      btn.classList.remove('active');
+      self._syncKeyboardState();
+    };
+
+    btn.addEventListener('pointerdown', activate);
+    btn.addEventListener('pointerup', deactivate);
+    btn.addEventListener('pointercancel', deactivate);
+    btn.addEventListener('lostpointercapture', deactivate);
+    global.addEventListener('pointerup', deactivate);
+    global.addEventListener('pointercancel', deactivate);
+  };
+
+  GameApp.prototype._normalizeKey = function (e) {
+    var code = e.code || '';
+    if (
+      code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' ||
+      code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD' ||
+      code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight'
+    ) {
+      return code;
+    }
+    var key = (e.key || '').toLowerCase();
+    if (key === 'w') return 'KeyW';
+    if (key === 'a') return 'KeyA';
+    if (key === 's') return 'KeyS';
+    if (key === 'd') return 'KeyD';
+    if (key === 'arrowup') return 'ArrowUp';
+    if (key === 'arrowdown') return 'ArrowDown';
+    if (key === 'arrowleft') return 'ArrowLeft';
+    if (key === 'arrowright') return 'ArrowRight';
+    if (key === ' ') return 'Space';
+    if (key === 'shift') return 'ShiftLeft';
+    return '';
+  };
+
+  GameApp.prototype._syncKeyboardState = function () {
+    var k = this.keysDown;
+    this.input.up = !!(k.ArrowUp || k.KeyW);
+    this.input.down = !!(k.ArrowDown || k.KeyS);
+    this.input.left = !!(k.ArrowLeft || k.KeyA);
+    this.input.right = !!(k.ArrowRight || k.KeyD);
+    this.input.boost = !!(k.Space || k.ShiftLeft || k.ShiftRight || this.input.boostPointerId !== null);
   };
 
   GameApp.prototype._handleKey = function (e, isDown) {
     var code = e.code || '';
     var key = (e.key || '').toLowerCase();
+    var targetTag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+    var inFormControl = targetTag === 'INPUT' || targetTag === 'SELECT' || targetTag === 'TEXTAREA';
 
     if (isDown && (code === 'Escape' || key === 'escape')) {
       if (this.openModal === 'instructions' || this.openModal === 'settings') {
@@ -308,7 +460,7 @@
       return;
     }
 
-    if (isDown && (code === 'KeyP' || key === 'p') && !this.openModal) {
+    if (isDown && (code === 'KeyP' || key === 'p') && !this.openModal && !inFormControl) {
       if (this.mode === 'playing') {
         this.sound.playClick();
         this.pauseFlight();
@@ -319,47 +471,47 @@
       return;
     }
 
-    if (this.mode !== 'playing') return;
+    // Never leave keys stuck if released while paused/menu/in modals
+    var norm = this._normalizeKey(e);
+    if (!norm) return;
 
-    var handled = false;
-    if (code === 'ArrowUp' || code === 'KeyW' || key === 'w') {
-      this.input.up = isDown;
-      handled = true;
-    } else if (code === 'ArrowDown' || code === 'KeyS' || key === 's') {
-      this.input.down = isDown;
-      handled = true;
-    } else if (code === 'ArrowLeft' || code === 'KeyA' || key === 'a') {
-      this.input.left = isDown;
-      handled = true;
-    } else if (code === 'ArrowRight' || code === 'KeyD' || key === 'd') {
-      this.input.right = isDown;
-      handled = true;
-    } else if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
-      if (isDown && !this.input.boost) {
-        this.sound.playBoost();
-      }
-      this.input.boost = isDown;
-      handled = true;
+    if (!isDown) {
+      delete this.keysDown[norm];
+      this._syncKeyboardState();
+      return;
     }
 
-    if (handled) {
-      e.preventDefault();
+    if (this.mode !== 'playing' || inFormControl) return;
+
+    var wasBoosting = this.input.boost;
+    this.keysDown[norm] = true;
+    this._syncKeyboardState();
+
+    if (!wasBoosting && this.input.boost) {
+      this.sound.playBoost();
     }
+
+    e.preventDefault();
   };
 
   GameApp.prototype._clearInputs = function () {
+    this.keysDown = {};
     this.input.up = false;
     this.input.down = false;
     this.input.left = false;
     this.input.right = false;
     this.input.boost = false;
+    this.input.padActive = false;
+    this.input.padPointerId = null;
+    this.input.moveX = 0;
+    this.input.moveY = 0;
+    this.input.boostPointerId = null;
     this.input.pointerActive = false;
     this.input.pointerId = null;
 
-    var activeBtns = document.querySelectorAll('.touch-btn.active, .touch-boost.active');
-    for (var i = 0; i < activeBtns.length; i += 1) {
-      activeBtns[i].classList.remove('active');
-    }
+    if (this.elTouchPad) this.elTouchPad.classList.remove('active');
+    if (this.elTouchBoost) this.elTouchBoost.classList.remove('active');
+    if (this.elTouchUp) this._updateTouchPadVisuals(0, 0);
   };
 
   GameApp.prototype._syncSettingsUI = function () {
@@ -403,6 +555,18 @@
     this.elTouchControls.classList.toggle('hidden', !shouldShow);
   };
 
+  GameApp.prototype._getPlayableInsets = function () {
+    var topInset = 68;
+    var bottomInset = 18;
+    if (this.elHud && !this.elHud.classList.contains('hidden')) {
+      var hudRect = this.elHud.getBoundingClientRect();
+      if (hudRect.height > 0) {
+        topInset = Math.max(topInset, hudRect.height + 6);
+      }
+    }
+    return { top: topInset, right: 8, bottom: bottomInset, left: 8 };
+  };
+
   GameApp.prototype.startFlight = function () {
     this._clearInputs();
     this.mode = 'playing';
@@ -414,14 +578,13 @@
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
 
-    // Show brief gentle control hint on non-touch screens
     if (!this.isTouchDevice && this.settings.touch !== 'on') {
       this.elHint.classList.remove('hidden');
       if (this.hintTimer) global.clearTimeout(this.hintTimer);
       var self = this;
       this.hintTimer = global.setTimeout(function () {
         self.elHint.classList.add('hidden');
-      }, 5500);
+      }, 6000);
     } else {
       this.elHint.classList.add('hidden');
     }
@@ -502,23 +665,36 @@
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.world.resize(width, height);
+    // Keep carpet inside updated viewport bounds immediately after resize/orientation change
+    if (this.mode === 'playing') {
+      var safe = this.carpet.getSafeBounds({
+        width: width,
+        height: height,
+        insets: this._getPlayableInsets()
+      });
+      this.carpet.x = Math.max(safe.left, Math.min(safe.right, this.carpet.x));
+      this.carpet.y = Math.max(safe.top, Math.min(safe.bottom, this.carpet.y));
+    }
   };
 
   GameApp.prototype._updateHud = function () {
     if (this.mode !== 'playing') return;
-    // Express carpet Y position as charming sky altitude (meters)
-    var altRatio = 1 - Math.max(0, Math.min(1, this.carpet.y / Math.max(1, this.viewHeight)));
+    var safe = this.carpet.lastBounds;
+    var spanY = Math.max(1, safe.bottom - safe.top);
+    var altRatio = 1 - Math.max(0, Math.min(1, (this.carpet.y - safe.top) / spanY));
     var altitude = Math.round(180 + altRatio * 680);
-    var baseKnots = 12 + this.carpet.boostAmount * 14 + Math.hypot(this.carpet.vx, this.carpet.vy) * 0.035;
+    var baseKnots = 12 + this.carpet.boostAmount * 14 + Math.hypot(this.carpet.vx, this.carpet.vy) * 0.04;
     this.elAltitude.textContent = altitude + ' m';
     this.elSpeed.textContent = Math.round(baseKnots) + ' kt';
+    if (this.elHeading) {
+      this.elHeading.textContent = this.carpet.getDirectionLabel();
+    }
   };
 
   GameApp.prototype._loop = function (now) {
     var self = this;
     var dt = (now - this.lastFrameTime) / 1000;
     this.lastFrameTime = now;
-    // Clamp delta to keep physics smooth across tab switches or slow frames
     if (!isFinite(dt) || dt < 0) dt = 0.016;
     if (dt > 0.05) dt = 0.05;
 
@@ -526,13 +702,19 @@
     var carpetStyle = cfg.CARPET_STYLES[this.settings.carpet] || cfg.CARPET_STYLES.royal;
     var quality = cfg.QUALITY_PRESETS[this.settings.quality] || cfg.QUALITY_PRESETS.high;
 
-    // Update world & carpet when not paused
     if (this.mode !== 'paused') {
-      var speedFactor = this.mode === 'playing' ? 1.15 + this.carpet.boostAmount * 1.45 : 0.72;
+      // Subtle responsive parallax speed matching left/right flight direction
+      var horizFactor = this.mode === 'playing' ? Math.max(-0.28, Math.min(0.45, this.carpet.vx / 700)) : 0;
+      var speedFactor =
+        this.mode === 'playing' ? Math.max(0.55, 1.15 + horizFactor + this.carpet.boostAmount * 1.4) : 0.72;
       this.world.update(dt, speedFactor);
       this.carpet.update(
         dt,
-        { width: this.viewWidth, height: this.viewHeight },
+        {
+          width: this.viewWidth,
+          height: this.viewHeight,
+          insets: this.mode === 'playing' ? this._getPlayableInsets() : null
+        },
         this.input,
         this.mode,
         this.settings.sensitivity,
@@ -542,7 +724,6 @@
       this._updateHud();
     }
 
-    // Draw scene
     this.ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
     this.world.drawBackground(this.ctx, theme, quality);
     this.carpet.draw(this.ctx, carpetStyle);
@@ -553,7 +734,6 @@
     });
   };
 
-  // Boot safely once DOM is ready
   function init() {
     if (!global.G0437.app) {
       global.G0437.app = new GameApp();
