@@ -79,6 +79,25 @@ input {
   z-index: 2;
 }
 
+.hit-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 78, 78, 0) 40%,
+    rgba(255, 72, 72, 0.56) 100%
+  );
+  transition: opacity 0.24s ease-out;
+}
+
+.hit-flash.active {
+  opacity: 1;
+  transition: opacity 0.05s ease-in;
+}
+
 /* ==================== MAIN MENU ==================== */
 .overlay {
   position: absolute;
@@ -317,6 +336,68 @@ input {
 }
 
 .hud-value {
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.lives-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.heart-icon {
+  width: 17px;
+  height: 17px;
+  color: #ff6b81;
+  filter: drop-shadow(0 0 6px rgba(255, 92, 122, 0.55));
+  transition: transform 0.22s ease, opacity 0.22s ease, color 0.22s ease;
+}
+
+.heart-icon.lost {
+  color: rgba(255, 255, 255, 0.24);
+  filter: none;
+  transform: scale(0.8);
+  opacity: 0.5;
+}
+
+.hud-lives-pill.damage-pulse {
+  animation: lifePulse 0.38s ease;
+}
+
+@keyframes lifePulse {
+  0% { transform: scale(1); border-color: rgba(255, 100, 100, 0.9); }
+  45% { transform: scale(1.08); border-color: rgba(255, 100, 100, 0.95); }
+  100% { transform: scale(1); }
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.stat-box {
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: rgba(255, 245, 210, 0.08);
+  border: 1px solid rgba(255, 224, 138, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-300);
+}
+
+.stat-value {
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-main);
   font-variant-numeric: tabular-nums;
@@ -817,7 +898,9 @@ kbd {
     grid-template-columns: 1fr;
   }
 
-  .hud-pill:first-child,
+  .hud-level-pill,
+  .hud-altitude-pill,
+  .hud-speed-pill,
   .hud-heading-pill {
     display: none;
   }

@@ -27,7 +27,12 @@
     this.windOffset = 0;
     this.particles = [];
     this.ribbon = [];
+    this.hitSparks = [];
+    this.hitRing = null;
     this.emitAccum = 0;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+    this.hitShakeTimer = 0;
     this.lastBounds = { left: 60, right: 1220, top: 80, bottom: 650 };
     this.boundaryHit = { left: false, right: false, top: false, bottom: false };
     this.slipstreams = [];
@@ -54,7 +59,61 @@
     this.speedRatio = 0;
     this.ribbon = [];
     this.particles = [];
+    this.hitSparks = [];
+    this.hitRing = null;
+    this.invulnTimer = 0;
+    this.hitFlashTimer = 0;
+    this.hitShakeTimer = 0;
     this.boundaryHit = { left: false, right: false, top: false, bottom: false };
+  };
+
+  FlyingCarpet.prototype.getHitbox = function () {
+    // Forgiving inner collision circle matching the solid woven carpet core
+    return {
+      x: this.x,
+      y: this.y,
+      r: 22 * this.scale
+    };
+  };
+
+  FlyingCarpet.prototype.isInvulnerable = function () {
+    return this.invulnTimer > 0;
+  };
+
+  FlyingCarpet.prototype.triggerHit = function (obsX, obsY) {
+    this.invulnTimer = 1.85;
+    this.hitFlashTimer = 0.45;
+    this.hitShakeTimer = 0.42;
+
+    // Gentle safe knockback away from the obstacle center
+    var dx = this.x - (typeof obsX === 'number' ? obsX : this.x + 40);
+    var dy = this.y - (typeof obsY === 'number' ? obsY : this.y);
+    var dist = Math.hypot(dx, dy) || 1;
+    this.vx = (dx / dist) * 240;
+    this.vy = (dy / dist) * 210;
+
+    // Expanding shockwave ring at the impact midpoint
+    var rx = (this.x + (typeof obsX === 'number' ? obsX : this.x)) * 0.5;
+    var ry = (this.y + (typeof obsY === 'number' ? obsY : this.y)) * 0.5;
+    this.hitRing = { x: rx, y: ry, r: 14 * this.scale, life: 1 };
+
+    // Burst of crimson, white & golden impact sparks
+    var colors = ['#ff6b6b', '#ffe082', '#ffffff', '#ff9e7d'];
+    for (var i = 0; i < 18; i += 1) {
+      var angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.25;
+      var spd = 95 + Math.random() * 190;
+      this.hitSparks.push({
+        x: rx,
+        y: ry,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: 3.5 + Math.random() * 3.5,
+        life: 1,
+        decay: 1.5 + Math.random() * 0.9,
+        color: colors[i % colors.length],
+        spin: Math.random() * Math.PI * 2
+      });
+    }
   };
 
   FlyingCarpet.prototype.getSafeBounds = function (bounds) {
@@ -284,6 +343,30 @@
         this.particles.splice(i, 1);
       }
     }
+
+    // Update hit timers & impact VFX
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    if (this.hitShakeTimer > 0) this.hitShakeTimer = Math.max(0, this.hitShakeTimer - dt);
+
+    if (this.hitRing) {
+      this.hitRing.r += 165 * this.scale * dt;
+      this.hitRing.life -= dt * 2.4;
+      if (this.hitRing.life <= 0) this.hitRing = null;
+    }
+
+    for (var hs = this.hitSparks.length - 1; hs >= 0; hs -= 1) {
+      var sp = this.hitSparks[hs];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= Math.exp(-3.2 * dt);
+      sp.vy *= Math.exp(-3.2 * dt);
+      sp.life -= sp.decay * dt;
+      sp.spin += dt * 5;
+      if (sp.life <= 0) {
+        this.hitSparks.splice(hs, 1);
+      }
+    }
   };
 
   FlyingCarpet.prototype.draw = function (ctx, style) {
@@ -327,8 +410,13 @@
     // 3. Carpet body + wind slipstreams + aura + waving weave + tassels
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.rotate(this.tilt);
+    var wobble = this.hitShakeTimer > 0 ? Math.sin(this.time * 48) * 0.16 * (this.hitShakeTimer / 0.42) : 0;
+    ctx.rotate(this.tilt + wobble);
     ctx.scale(s * this.stretchX, s * this.squashY);
+    if (this.invulnTimer > 0) {
+      // Crisp blinking transparency during post-hit grace period
+      ctx.globalAlpha = Math.sin(this.time * 26) > 0 ? 0.55 : 1.0;
+    }
 
     // Subtle wind slipstream lines during fast cruise or boost
     var streamIntensity = clamp((this.speedRatio - 0.35) * 0.8 + this.boostAmount * 0.9, 0, 1);
@@ -476,6 +564,12 @@
     ctx.fillStyle = sheenGrad;
     ctx.fillRect(-halfLen, -35, carpetLen, 70);
 
+    // Bright crimson/white hit flash overlay on impact
+    if (this.hitFlashTimer > 0) {
+      ctx.fillStyle = 'rgba(255, 110, 95, ' + (0.68 * (this.hitFlashTimer / 0.45)).toFixed(3) + ')';
+      ctx.fillRect(-halfLen, -38, carpetLen, 76);
+    }
+
     ctx.restore();
 
     // Outer ornate gold braided trim
@@ -497,6 +591,29 @@
     this._drawFourPointStar(ctx, tip.x + 2, tipY, 5 + this.speedRatio * 1.4 + this.boostAmount * 4.5, this.time * 1.4);
 
     ctx.restore();
+
+    // 4. Impact shockwave ring & sparks drawn in world coordinates above carpet
+    if (this.hitRing) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, this.hitRing.life);
+      ctx.strokeStyle = '#ffdf9a';
+      ctx.lineWidth = Math.max(1.5, 5.5 * this.hitRing.life * s);
+      ctx.beginPath();
+      ctx.arc(this.hitRing.x, this.hitRing.y, this.hitRing.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (this.hitSparks.length > 0) {
+      ctx.save();
+      for (var hs = 0; hs < this.hitSparks.length; hs += 1) {
+        var sp = this.hitSparks[hs];
+        ctx.globalAlpha = Math.max(0, sp.life);
+        ctx.fillStyle = sp.color;
+        this._drawFourPointStar(ctx, sp.x, sp.y, sp.size * sp.life * 1.5, sp.spin);
+      }
+      ctx.restore();
+    }
   };
 
   FlyingCarpet.prototype._drawTassels = function (ctx, edgeX, topY, botY, dir, style) {

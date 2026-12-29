@@ -18,6 +18,9 @@
     <!-- Subtle atmospheric vignette -->
     <div class="vignette" aria-hidden="true"></div>
 
+    <!-- Brief crimson damage flash vignette on collision -->
+    <div id="hit-flash" class="hit-flash" aria-hidden="true"></div>
+
     <!-- Main Menu Overlay -->
     <main id="menu-overlay" class="overlay menu-overlay" aria-label="Main Menu">
       <div class="menu-card">
@@ -60,22 +63,34 @@
           </button>
         </nav>
 
-        <div class="phase-badge">Phase 2 &bull; Flying Carpet Movement</div>
+        <div class="phase-badge">Level 1 &bull; Sky Garden</div>
       </div>
     </main>
 
     <!-- In-Game Minimal HUD -->
     <header id="hud" class="hud hidden" aria-label="Game Heads-Up Display">
       <div class="hud-left">
-        <div class="hud-pill">
-          <span class="hud-label">Phase</span>
-          <span class="hud-value">2 &bull; Free Flight</span>
+        <div class="hud-pill hud-level-pill">
+          <span class="hud-label">Level</span>
+          <span class="hud-value">1 &bull; Sky Garden</span>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill hud-lives-pill" aria-label="Lives remaining">
+          <span class="hud-label">Lives</span>
+          <span id="hud-lives" class="lives-row" aria-live="polite">
+            <svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.2-4.6-9.5-9C.6 8.3 2.5 4.5 6.4 4.5c2.1 0 3.7 1.1 4.6 2.5.2.3.4.5 1 .5s.8-.2 1-.5c.9-1.4 2.5-2.5 4.6-2.5 3.9 0 5.8 3.8 3.9 7.5-2.3 4.4-9.5 9-9.5 9z" fill="currentColor"/></svg>
+            <svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.2-4.6-9.5-9C.6 8.3 2.5 4.5 6.4 4.5c2.1 0 3.7 1.1 4.6 2.5.2.3.4.5 1 .5s.8-.2 1-.5c.9-1.4 2.5-2.5 4.6-2.5 3.9 0 5.8 3.8 3.9 7.5-2.3 4.4-9.5 9-9.5 9z" fill="currentColor"/></svg>
+            <svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.2-4.6-9.5-9C.6 8.3 2.5 4.5 6.4 4.5c2.1 0 3.7 1.1 4.6 2.5.2.3.4.5 1 .5s.8-.2 1-.5c.9-1.4 2.5-2.5 4.6-2.5 3.9 0 5.8 3.8 3.9 7.5-2.3 4.4-9.5 9-9.5 9z" fill="currentColor"/></svg>
+          </span>
+        </div>
+        <div class="hud-pill hud-avoided-pill">
+          <span class="hud-label">Cleared</span>
+          <span id="hud-avoided" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill hud-altitude-pill">
           <span class="hud-label">Altitude</span>
           <span id="hud-altitude" class="hud-value">420 m</span>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill hud-speed-pill">
           <span class="hud-label">Speed</span>
           <span id="hud-speed" class="hud-value">12 kt</span>
         </div>
@@ -150,6 +165,34 @@
       </div>
     </section>
 
+    <!-- Game Over Modal -->
+    <section id="modal-gameover" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel modal-compact">
+        <p class="eyebrow">Level 1 &bull; Sky Garden</p>
+        <h2 id="gameover-title" class="modal-title">Out of Lives</h2>
+        <p class="modal-lead">The sky winds caught your carpet! Rest a moment and take flight again.</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Cleared</span>
+            <span id="go-avoided" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Distance</span>
+            <span id="go-distance" class="stat-value">0 m</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span id="go-time" class="stat-value">0s</span>
+          </div>
+        </div>
+        <div class="modal-actions-stack">
+          <button id="btn-retry" type="button" class="btn btn-primary">Try Again</button>
+          <button id="btn-gameover-menu" type="button" class="btn btn-secondary">Return to Title</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Instructions Modal -->
     <section id="modal-instructions" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
       <div class="modal-backdrop" data-close="instructions"></div>
@@ -161,8 +204,8 @@
 
         <div class="modal-body">
           <p class="modal-lead">
-            Pilot your enchanted flying carpet smoothly in any direction across clouds and floating islands.
-            Phase 2 brings full 4-way and diagonal flight, mobile thumb-glide touch controls, and safe sky boundaries.
+            Fly through <strong>Level 1: Sky Garden</strong> while dodging stationary storm clouds, mossy sky rocks, and floating garden islands.
+            You begin with <strong>3 lives</strong> &mdash; each collision costs one life and gives a brief recovery shield.
           </p>
 
           <div class="instructions-grid">
@@ -213,6 +256,7 @@
               <span class="setting-desc">Change lighting, clouds, and atmosphere</span>
             </div>
             <select id="setting-sky" class="setting-control">
+              <option value="garden">Sky Garden (Level 1)</option>
               <option value="dawn">Golden Dawn</option>
               <option value="day">Sky Kingdom</option>
               <option value="twilight">Mystic Twilight</option>
@@ -306,6 +350,7 @@
   <script src="js/config.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/level1.js"></script>
   <script src="js/carpet.js"></script>
   <script src="js/game.js"></script>
 </body>

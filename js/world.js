@@ -19,6 +19,7 @@
     this.islandsMid = [];
     this.birds = [];
     this.motes = [];
+    this.petals = [];
     this._initEntities();
   }
 
@@ -83,6 +84,20 @@
         speedY: rand(-14, -4),
         phase: rand(0, Math.PI * 2),
         alpha: rand(0.28, 0.82)
+      });
+    }
+
+    this.petals = [];
+    for (i = 0; i < 22; i += 1) {
+      this.petals.push({
+        x: rand(0, this.width),
+        y: rand(0, this.height),
+        size: rand(3.2, 6.2),
+        speedX: rand(26, 56),
+        speedY: rand(12, 26),
+        spin: rand(0, Math.PI * 2),
+        spinSpeed: rand(-2.2, 2.2),
+        swayPhase: rand(0, Math.PI * 2)
       });
     }
   };
@@ -211,6 +226,7 @@
     scaleList(this.islandsMid);
     scaleList(this.birds);
     scaleList(this.motes);
+    scaleList(this.petals);
   };
 
   World.prototype.update = function (dt, speedFactor) {
@@ -293,6 +309,22 @@
       if (m.y < -12) {
         m.y = this.height + 12;
         m.x = rand(0, this.width);
+      }
+    }
+
+    // Floating garden blossom petals
+    for (i = 0; i < this.petals.length; i += 1) {
+      var pt = this.petals[i];
+      pt.x -= pt.speedX * speedMul * dt;
+      pt.y += (pt.speedY + Math.sin(this.time * 1.8 + pt.swayPhase) * 9) * dt;
+      pt.spin += pt.spinSpeed * dt;
+      if (pt.x < -16) {
+        pt.x = this.width + rand(12, 60);
+        pt.y = rand(-20, this.height * 0.85);
+      }
+      if (pt.y > this.height + 16) {
+        pt.y = -16;
+        pt.x = rand(0, this.width * 1.2);
       }
     }
   };
@@ -389,6 +421,24 @@
       ctx.fill();
     }
     ctx.restore();
+
+    // Soft blossom petals drifting in the Sky Garden theme
+    if (theme.petals) {
+      var petalLimit = Math.max(8, Math.round(this.petals.length * quality.particleScale));
+      ctx.save();
+      for (i = 0; i < petalLimit; i += 1) {
+        var pt = this.petals[i];
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.spin);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 206, 226, 0.78)' : 'rgba(255, 232, 240, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.size, pt.size * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
   };
 
   World.prototype._drawAurora = function (ctx, w, h) {

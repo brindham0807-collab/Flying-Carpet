@@ -5,7 +5,7 @@
   var STORAGE_KEY = 'g0437_flying_carpet_settings_v1';
 
   var DEFAULT_SETTINGS = {
-    sky: 'dawn',
+    sky: 'garden',
     carpet: 'royal',
     quality: 'high',
     sensitivity: 100,
@@ -15,6 +15,42 @@
   };
 
   var SKY_THEMES = {
+    garden: {
+      name: 'Sky Garden',
+      skyStops: [
+        [0.0, '#1f6e9c'],
+        [0.34, '#4ea9cf'],
+        [0.68, '#9fd9dd'],
+        [0.9, '#f6d8c9'],
+        [1.0, '#ffe8b8']
+      ],
+      sun: { x: 0.78, y: 0.22, radius: 54, core: '#fffdf2', glow: 'rgba(255, 244, 196, 0.62)', outer: 'rgba(255, 224, 160, 0)' },
+      rayColor: 'rgba(255, 250, 220, 0.09)',
+      starAlpha: 0,
+      aurora: false,
+      petals: true,
+      cloudFar: { top: '#ffffff', mid: '#e8f7f6', bottom: '#bddbd9' },
+      cloudMid: { top: '#fffdf9', mid: '#edf8f7', bottom: '#b4d6d9' },
+      cloudNear: { top: 'rgba(255, 255, 255, 0.8)', bottom: 'rgba(182, 224, 222, 0.36)' },
+      island: {
+        grassTop: '#7be07b',
+        grassMid: '#4fb865',
+        grassDark: '#2f8252',
+        rockLight: '#b39784',
+        rockMid: '#856b65',
+        rockDark: '#574649',
+        foliageLight: '#ffd1e3',
+        foliageMid: '#63c474',
+        foliageDark: '#2d7c52',
+        trunk: '#694a3d',
+        waterfall: 'rgba(176, 248, 255, 0.78)',
+        crystal: '#ffe694',
+        crystalGlow: 'rgba(255, 232, 140, 0.5)',
+        rim: 'rgba(255, 250, 228, 0.48)'
+      },
+      haze: 'rgba(232, 248, 242, 0.24)',
+      moteColor: '255, 240, 210'
+    },
     dawn: {
       name: 'Golden Dawn',
       skyStops: [

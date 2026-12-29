@@ -16,12 +16,19 @@
     this.sound = new G.SoundEngine();
     this.sound.setPreferences(this.settings.sound, this.settings.ambience);
 
-    this.mode = 'menu'; // 'menu' | 'playing' | 'paused'
-    this.openModal = null; // null | 'instructions' | 'settings' | 'pause'
+    this.mode = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+    this.openModal = null; // null | 'instructions' | 'settings' | 'pause' | 'gameover'
     this.viewWidth = global.innerWidth || 1280;
     this.viewHeight = global.innerHeight || 720;
 
+    this.maxLives = 3;
+    this.lives = this.maxLives;
+    this.elapsedTime = 0;
+    this.shakeTimer = 0;
+    this.hitFlashTimer = 0;
+
     this.world = new G.World(this.viewWidth, this.viewHeight);
+    this.level = new G.Level1SkyGarden(this.viewWidth, this.viewHeight, { top: 68, right: 8, bottom: 18, left: 8 });
     this.carpet = new G.FlyingCarpet(this.viewWidth * 0.27, this.viewHeight * 0.52);
 
     // Track held keys by physical code/key so simultaneous WASD + Arrow presses never cancel out
@@ -71,11 +78,20 @@
   GameApp.prototype._cacheElements = function () {
     this.elMenu = document.getElementById('menu-overlay');
     this.elHud = document.getElementById('hud');
+    this.elLives = document.getElementById('hud-lives');
+    this.elLivesPill = document.querySelector('.hud-lives-pill');
+    this.elAvoided = document.getElementById('hud-avoided');
     this.elAltitude = document.getElementById('hud-altitude');
     this.elSpeed = document.getElementById('hud-speed');
     this.elHeading = document.getElementById('hud-heading');
+    this.elHitFlash = document.getElementById('hit-flash');
     this.elHint = document.getElementById('flight-hint');
     this.elTouchControls = document.getElementById('touch-controls');
+
+    this.elModalGameOver = document.getElementById('modal-gameover');
+    this.elGoAvoided = document.getElementById('go-avoided');
+    this.elGoDistance = document.getElementById('go-distance');
+    this.elGoTime = document.getElementById('go-time');
 
     this.elTouchPad = document.getElementById('touch-pad');
     this.elTouchKnob = document.getElementById('touch-knob');
@@ -154,6 +170,16 @@
       self.showModal('instructions');
     });
     this._onClick('btn-return-menu', function () {
+      self.sound.playClick();
+      self.returnToMenu();
+    });
+
+    // Game Over modal buttons
+    this._onClick('btn-retry', function () {
+      self.sound.playStart();
+      self.startFlight();
+    });
+    this._onClick('btn-gameover-menu', function () {
       self.sound.playClick();
       self.returnToMenu();
     });
@@ -567,14 +593,74 @@
     return { top: topInset, right: 8, bottom: bottomInset, left: 8 };
   };
 
+  GameApp.prototype._updateLivesUI = function (pulse) {
+    if (!this.elLives) return;
+    var hearts = this.elLives.querySelectorAll('.heart-icon');
+    for (var i = 0; i < hearts.length; i += 1) {
+      hearts[i].classList.toggle('lost', i >= this.lives);
+    }
+    if (this.elLivesPill && pulse) {
+      this.elLivesPill.classList.remove('damage-pulse');
+      // Force reflow so rapid animation triggers cleanly
+      void this.elLivesPill.offsetWidth;
+      this.elLivesPill.classList.add('damage-pulse');
+    }
+  };
+
+  GameApp.prototype.handleObstacleHit = function (obs) {
+    if (!obs || this.mode !== 'playing' || this.carpet.isInvulnerable()) return;
+
+    this.level.markHit(obs);
+    this.carpet.triggerHit(obs.x, obs.y);
+    this.lives = Math.max(0, this.lives - 1);
+    this.shakeTimer = 0.36;
+    this.hitFlashTimer = 0.24;
+
+    if (this.elHitFlash) {
+      this.elHitFlash.classList.add('active');
+    }
+    this._updateLivesUI(true);
+
+    if (this.lives <= 0) {
+      this.sound.playGameOver();
+      this.triggerGameOver();
+    } else {
+      this.sound.playHit();
+    }
+  };
+
+  GameApp.prototype.triggerGameOver = function () {
+    this._clearInputs();
+    this.mode = 'gameover';
+    this.openModal = 'gameover';
+    this._hideAllModals();
+    this.elHint.classList.add('hidden');
+    this.sound.setAmbienceActive(false);
+    this._updateTouchVisibility();
+
+    if (this.elGoAvoided) this.elGoAvoided.textContent = String(this.level.avoidedCount);
+    if (this.elGoDistance) this.elGoDistance.textContent = Math.round(this.level.distance / 18) + ' m';
+    if (this.elGoTime) this.elGoTime.textContent = Math.round(this.elapsedTime) + 's';
+    if (this.elModalGameOver) this.elModalGameOver.classList.remove('hidden');
+  };
+
   GameApp.prototype.startFlight = function () {
     this._clearInputs();
     this.mode = 'playing';
     this.openModal = null;
+    this.lives = this.maxLives;
+    this.elapsedTime = 0;
+    this.shakeTimer = 0;
+    this.hitFlashTimer = 0;
+    if (this.elHitFlash) this.elHitFlash.classList.remove('active');
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
-    this.carpet.resetPosition(this.viewWidth * 0.34, this.viewHeight * 0.5);
+    this._updateLivesUI(false);
+
+    var insets = this._getPlayableInsets();
+    this.level.reset(this.viewWidth, this.viewHeight, insets);
+    this.carpet.resetPosition(Math.max(120, this.viewWidth * 0.24), this.viewHeight * 0.5);
     this.sound.setAmbienceActive(true);
     this._updateTouchVisibility();
 
@@ -615,6 +701,9 @@
     this._clearInputs();
     this.mode = 'menu';
     this.openModal = null;
+    this.shakeTimer = 0;
+    this.hitFlashTimer = 0;
+    if (this.elHitFlash) this.elHitFlash.classList.remove('active');
     this._hideAllModals();
     this.elHud.classList.add('hidden');
     this.elHint.classList.add('hidden');
@@ -632,6 +721,8 @@
       this.elModalSettings.classList.remove('hidden');
     } else if (name === 'pause') {
       this.elModalPause.classList.remove('hidden');
+    } else if (name === 'gameover' && this.elModalGameOver) {
+      this.elModalGameOver.classList.remove('hidden');
     }
   };
 
@@ -649,6 +740,7 @@
     this.elModalPause.classList.add('hidden');
     this.elModalInstructions.classList.add('hidden');
     this.elModalSettings.classList.add('hidden');
+    if (this.elModalGameOver) this.elModalGameOver.classList.add('hidden');
   };
 
   GameApp.prototype._resize = function () {
@@ -665,6 +757,9 @@
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.world.resize(width, height);
+    if (this.level) {
+      this.level.resize(width, height, this._getPlayableInsets());
+    }
     // Keep carpet inside updated viewport bounds immediately after resize/orientation change
     if (this.mode === 'playing') {
       var safe = this.carpet.getSafeBounds({
@@ -686,6 +781,9 @@
     var baseKnots = 12 + this.carpet.boostAmount * 14 + Math.hypot(this.carpet.vx, this.carpet.vy) * 0.04;
     this.elAltitude.textContent = altitude + ' m';
     this.elSpeed.textContent = Math.round(baseKnots) + ' kt';
+    if (this.elAvoided) {
+      this.elAvoided.textContent = String(this.level.avoidedCount);
+    }
     if (this.elHeading) {
       this.elHeading.textContent = this.carpet.getDirectionLabel();
     }
@@ -706,8 +804,15 @@
       // Subtle responsive parallax speed matching left/right flight direction
       var horizFactor = this.mode === 'playing' ? Math.max(-0.28, Math.min(0.45, this.carpet.vx / 700)) : 0;
       var speedFactor =
-        this.mode === 'playing' ? Math.max(0.55, 1.15 + horizFactor + this.carpet.boostAmount * 1.4) : 0.72;
+        this.mode === 'playing' ? Math.max(0.55, 1.15 + horizFactor + this.carpet.boostAmount * 1.15) :
+        this.mode === 'gameover' ? 0.25 : 0.72;
       this.world.update(dt, speedFactor);
+
+      if (this.mode === 'playing') {
+        this.elapsedTime += dt;
+        this.level.update(dt, speedFactor, this.carpet.x);
+      }
+
       this.carpet.update(
         dt,
         {
@@ -716,18 +821,48 @@
           insets: this.mode === 'playing' ? this._getPlayableInsets() : null
         },
         this.input,
-        this.mode,
+        this.mode === 'gameover' ? 'paused' : this.mode,
         this.settings.sensitivity,
         quality,
         carpetStyle
       );
+
+      // Collision check against Level 1 Sky Garden obstacles
+      if (this.mode === 'playing' && !this.carpet.isInvulnerable()) {
+        var hitObs = this.level.checkCollision(this.carpet.getHitbox());
+        if (hitObs) {
+          this.handleObstacleHit(hitObs);
+        }
+      }
+
       this._updateHud();
     }
 
+    // Update screen shake & red damage flash timers
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    }
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+      if (this.hitFlashTimer <= 0 && this.elHitFlash) {
+        this.elHitFlash.classList.remove('active');
+      }
+    }
+
+    // Draw scene with subtle collision shake
     this.ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
+    this.ctx.save();
+    if (this.shakeTimer > 0) {
+      var mag = 7 * (this.shakeTimer / 0.36);
+      this.ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
     this.world.drawBackground(this.ctx, theme, quality);
+    if (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover') {
+      this.level.draw(this.ctx, this.world.time);
+    }
     this.carpet.draw(this.ctx, carpetStyle);
     this.world.drawForeground(this.ctx, theme, quality);
+    this.ctx.restore();
 
     this.rafId = global.requestAnimationFrame(function (ts) {
       self._loop(ts);
