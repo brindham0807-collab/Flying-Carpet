@@ -39,6 +39,31 @@
     { gapX: 380, type: 'platform', yRatio: 0.28, size: 1.0, moveAxis: 'x', moveSpeed: 1.12, moveRangeX: 78 }
   ];
 
+  // Level 4: Storm Kingdom moving storm clouds, floating keeps, rocks, platforms, gates & barriers.
+  var LEVEL4_PATTERN = [
+    { gapX: 0, type: 'cloud', yRatio: 0.32, size: 1.04, moveAxis: 'y', moveSpeed: 1.32, moveAmp: 38 },
+    { gapX: 350, type: 'island', yRatio: 0.66, size: 1.0, moveAxis: 'y', moveSpeed: 0.88, moveAmp: 26 },
+    { gapX: 360, type: 'rock', yRatio: 0.30, size: 1.04, moveAxis: 'y', moveSpeed: 1.68, moveAmp: 42 },
+    { gapX: 370, type: 'platform', yRatio: 0.62, size: 1.02, moveAxis: 'x', moveSpeed: 1.34, moveRangeX: 72 },
+    { gapX: 390, type: 'gate', yRatio: 0.48, size: 1.04, rotSpeed: 1.02, armLen: 86, moveAxis: 'none' },
+    { gapX: 370, type: 'cloud', yRatio: 0.68, size: 1.06, moveAxis: 'y', moveSpeed: 1.54, moveAmp: 44 },
+    { gapX: 380, type: 'barrier', yRatio: 0.44, gapRatio: 0.40, size: 1.0, moveAxis: 'none' },
+    { gapX: 360, type: 'rock', yRatio: 0.54, size: 1.0, moveAxis: 'y', moveSpeed: 1.86, moveAmp: 40 }
+  ];
+
+  // Dangerous cycling Lightning Zones for Level 4: Storm Kingdom ONLY.
+  // Fair timing: 2.2s idle (safe) -> 1.25s clear warning (safe) -> 0.85s active strike (1 life hit)
+  var LIGHTNING_IDLE_DUR = 2.2;
+  var LIGHTNING_WARN_DUR = 1.25;
+  var LIGHTNING_ACTIVE_DUR = 0.85;
+  var LIGHTNING_CYCLE_DUR = LIGHTNING_IDLE_DUR + LIGHTNING_WARN_DUR + LIGHTNING_ACTIVE_DUR;
+
+  var LIGHTNING_ZONE_BLUEPRINT_L4 = [
+    { offsetIdx: 0, phaseOffset: 0.4 },
+    { offsetIdx: 1, phaseOffset: 1.85 },
+    { offsetIdx: 2, phaseOffset: 3.15 }
+  ];
+
   // Level 3: Crystal Cave gradual difficulty blueprint.
   // Begins with open crystal rocks/clouds, introduces narrow flying paths (crystal barriers),
   // then adds rotating magical gates while keeping every gap strictly playable.
@@ -243,7 +268,7 @@
       requiresAllCrystals: true,
       scrollSpeed: 212,
       gapMultiplier: 0.88,
-      pattern: LEVEL3_PATTERN,
+      pattern: LEVEL4_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L3
     }
   };
@@ -264,6 +289,7 @@
     this.crystalBonusPoints = CRYSTAL_BONUS_POINTS;
     this.obstacles = [];
     this.windZones = [];
+    this.lightningZones = [];
     this.stars = [];
     this.coins = [];
     this.crystals = [];
@@ -411,6 +437,49 @@
         { ox: 38 * s, oy: 2 * s, r: 22 * s },
         { ox: 0, oy: 34 * s, r: 20 * s }
       ];
+    }
+  };
+
+  Level1SkyGarden.prototype._buildLightningZones = function () {
+    this.lightningZones = [];
+    if (this.levelNumber !== 4) return;
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.88, 640);
+    var spacing = this.width < 640 ? 480 : 680;
+
+    for (var i = 0; i < LIGHTNING_ZONE_BLUEPRINT_L4.length; i += 1) {
+      var bp = LIGHTNING_ZONE_BLUEPRINT_L4[i];
+      var z = {
+        id: i + 1,
+        type: 'lightning',
+        x: firstX + i * spacing,
+        halfW: 24 * s,
+        scale: s,
+        cycleTime: bp.phaseOffset % LIGHTNING_CYCLE_DUR,
+        state: 'idle', // 'idle' | 'warning' | 'active'
+        warnProgress: 0,
+        hit: false,
+        hitThisCycle: false,
+        boltSeed: (i + 1) * 2.13
+      };
+      this._syncLightningState(z);
+      this.lightningZones.push(z);
+    }
+  };
+
+  Level1SkyGarden.prototype._syncLightningState = function (z) {
+    var t = z.cycleTime % LIGHTNING_CYCLE_DUR;
+    if (t < LIGHTNING_IDLE_DUR) {
+      z.state = 'idle';
+      z.warnProgress = 0;
+      z.hitThisCycle = false;
+      z.hit = false;
+    } else if (t < LIGHTNING_IDLE_DUR + LIGHTNING_WARN_DUR) {
+      z.state = 'warning';
+      z.warnProgress = (t - LIGHTNING_IDLE_DUR) / LIGHTNING_WARN_DUR;
+    } else {
+      z.state = 'active';
+      z.warnProgress = 1;
     }
   };
 
@@ -629,6 +698,7 @@
     this._buildCoins();
     this._buildCrystals();
     this._buildWindZones();
+    this._buildLightningZones();
   };
 
   Level1SkyGarden.prototype.resize = function (width, height, insets) {
@@ -691,6 +761,13 @@
       wz.w = wz.rawW * s;
       wz.h = Math.min(play.span * 0.78, wz.rawH * s);
     }
+
+    for (i = 0; i < this.lightningZones.length; i += 1) {
+      var lz = this.lightningZones[i];
+      lz.x *= sx;
+      lz.scale = s;
+      lz.halfW = 24 * s;
+    }
   };
 
   Level1SkyGarden.prototype.spawnPortal = function () {
@@ -709,13 +786,14 @@
       pulse: 0
     };
 
-    // Clear any obstacle or wind zone near the portal zone so the player has a joyful unobstructed finish!
+    // Clear any obstacle, wind zone, or lightning zone near the portal zone for a triumphant unobstructed finish!
     for (var i = this.obstacles.length - 1; i >= 0; i -= 1) {
       if (this.obstacles[i].x > this.width * 0.48) {
         this.obstacles.splice(i, 1);
       }
     }
     this.windZones = [];
+    this.lightningZones = [];
   };
 
   Level1SkyGarden.prototype.canUnlockPortal = function () {
@@ -816,6 +894,29 @@
       }
     }
 
+    // 2b. Update Level 4 cycling Lightning Zones (pause-safe interval timing)
+    var rightmostLzX = this.width + 120;
+    for (i = 0; i < this.lightningZones.length; i += 1) {
+      if (this.lightningZones[i].x > rightmostLzX) {
+        rightmostLzX = this.lightningZones[i].x;
+      }
+    }
+    for (i = this.lightningZones.length - 1; i >= 0; i -= 1) {
+      var lz = this.lightningZones[i];
+      lz.x -= speed * dt;
+      lz.cycleTime = (lz.cycleTime + dt) % LIGHTNING_CYCLE_DUR;
+      this._syncLightningState(lz);
+      if (lz.x + lz.halfW < -90) {
+        if (!this.portalOpened) {
+          var lzSpacing = this.width < 640 ? 490 : 690;
+          lz.x = Math.max(this.width + 140, rightmostLzX + lzSpacing);
+          rightmostLzX = lz.x;
+        } else {
+          this.lightningZones.splice(i, 1);
+        }
+      }
+    }
+
     // 3. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
     var rightmostStarX = this.width + 60;
     for (i = 0; i < this.stars.length; i += 1) {
@@ -909,6 +1010,28 @@
         this.floatingTexts.splice(i, 1);
       }
     }
+  };
+
+  Level1SkyGarden.prototype.checkLightningCollision = function (carpetHitbox) {
+    if (!carpetHitbox || this.lightningZones.length === 0) return null;
+    var cx = carpetHitbox.x;
+    var cy = carpetHitbox.y;
+    var cr = carpetHitbox.r;
+
+    for (var i = 0; i < this.lightningZones.length; i += 1) {
+      var lz = this.lightningZones[i];
+      if (lz.state !== 'active' || lz.hitThisCycle || lz.hit) continue;
+      if (Math.abs(cx - lz.x) <= lz.halfW + cr * 0.72) {
+        return {
+          id: lz.id,
+          type: 'lightning',
+          x: lz.x,
+          y: cy,
+          zone: lz
+        };
+      }
+    }
+    return null;
   };
 
   Level1SkyGarden.prototype.checkCollision = function (carpetHitbox) {
@@ -1183,17 +1306,29 @@
 
   Level1SkyGarden.prototype.markHit = function (obs) {
     if (!obs) return;
+    if (obs.type === 'lightning' && obs.zone) {
+      obs.zone.hitThisCycle = true;
+      obs.zone.hit = true;
+      return;
+    }
     obs.hit = true;
     obs.hitFlash = 1;
   };
 
   Level1SkyGarden.prototype.draw = function (ctx, time) {
     var i;
-    // Draw Level 2 special wind zones behind obstacles & stars for crystal-clear depth
+    // Draw Level 2 & 4 special wind zones behind obstacles & stars for crystal-clear depth
     for (i = 0; i < this.windZones.length; i += 1) {
       var wz = this.windZones[i];
       if (wz.x + wz.w * 0.5 < -40 || wz.x - wz.w * 0.5 > this.width + 40) continue;
       this._drawWindZone(ctx, wz, time);
+    }
+
+    // Draw Level 4 dangerous cycling Lightning Zones
+    for (i = 0; i < this.lightningZones.length; i += 1) {
+      var lz = this.lightningZones[i];
+      if (lz.x + lz.halfW < -60 || lz.x - lz.halfW > this.width + 60) continue;
+      this._drawLightningZone(ctx, lz, time);
     }
 
     // Draw subtle glide track guides behind horizontally moving platforms for predictable reading
@@ -2217,6 +2352,110 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = style.streak;
     ctx.fillText(style.label.toUpperCase(), 0, -halfH + 16 * s);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawLightningZone = function (ctx, lz, time) {
+    var s = lz.scale;
+    var hw = lz.halfW;
+    var h = this.height;
+
+    ctx.save();
+    ctx.translate(lz.x, 0);
+
+    if (lz.state === 'idle') {
+      // Subtle brooding storm marker so player anticipates the zone cleanly
+      ctx.fillStyle = 'rgba(72, 112, 182, 0.08)';
+      ctx.fillRect(-hw, 0, hw * 2, h);
+    } else if (lz.state === 'warning') {
+      // Unmistakable amber-cyan telegraph before strike!
+      var blink = 0.5 + 0.5 * Math.sin(time * 22 + lz.boltSeed);
+      ctx.fillStyle = 'rgba(255, 214, 102, ' + (0.09 + 0.12 * blink).toFixed(3) + ')';
+      ctx.fillRect(-hw, 0, hw * 2, h);
+
+      ctx.strokeStyle = 'rgba(255, 224, 110, ' + (0.55 + 0.4 * blink).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(1.6, 2.2 * s);
+      ctx.setLineDash([10 * s, 9 * s]);
+      ctx.beginPath();
+      ctx.moveTo(-hw, 0);
+      ctx.lineTo(-hw, h);
+      ctx.moveTo(hw, 0);
+      ctx.lineTo(hw, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Charge indicator badge near top of the warning corridor
+      var badgeY = Math.max(92, 108 * s);
+      ctx.fillStyle = 'rgba(26, 22, 54, 0.88)';
+      ctx.strokeStyle = '#ffd966';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(-34, badgeY - 14, 68, 28, 10);
+      } else {
+        ctx.rect(-34, badgeY - 14, 68, 28);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe582';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('STRIKE!', 0, badgeY + 1);
+
+      // Filling charge bar beneath STRIKE label
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(-24, badgeY + 6, 48, 3.5);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(-24, badgeY + 6, 48 * lz.warnProgress, 3.5);
+    } else {
+      // ACTIVE DANGEROUS LIGHTNING STRIKE COLUMN
+      var flashPulse = 0.72 + 0.28 * Math.sin(time * 42 + lz.boltSeed);
+      var aura = ctx.createLinearGradient(-hw * 1.9, 0, hw * 1.9, 0);
+      aura.addColorStop(0, 'rgba(98, 212, 255, 0)');
+      aura.addColorStop(0.5, 'rgba(138, 232, 255, ' + (0.62 * flashPulse).toFixed(3) + ')');
+      aura.addColorStop(1, 'rgba(98, 212, 255, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(-hw * 1.9, 0, hw * 3.8, h);
+
+      // Jagged multi-segment white-cyan lightning bolt spine
+      var segs = 12;
+      ctx.strokeStyle = 'rgba(120, 226, 255, 0.9)';
+      ctx.lineWidth = Math.max(8, 14 * s);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      var pts = [{ x: 0, y: 0 }];
+      for (var i = 1; i < segs; i += 1) {
+        var py = (h * i) / segs;
+        var px = Math.sin(time * 55 + i * 2.4 + lz.boltSeed) * (hw * 0.65);
+        pts.push({ x: px, y: py });
+        ctx.lineTo(px, py);
+      }
+      pts.push({ x: 0, y: h });
+      ctx.lineTo(0, h);
+      ctx.stroke();
+
+      // Blinding white inner bolt core
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(3, 5.2 * s);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (i = 1; i < pts.length; i += 1) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+    }
+
+    // Overhead storm generator cloud cap grounding every lightning zone
+    ctx.fillStyle = lz.state === 'active' ? '#6ca8e8' : lz.state === 'warning' ? '#585a8c' : '#2a3052';
+    ctx.beginPath();
+    ctx.arc(-hw * 0.75, 18 * s, 26 * s, 0, Math.PI * 2);
+    ctx.arc(0, 12 * s, 32 * s, 0, Math.PI * 2);
+    ctx.arc(hw * 0.75, 18 * s, 26 * s, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   };

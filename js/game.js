@@ -820,6 +820,8 @@
     if (this.lives <= 0) {
       this.sound.playGameOver();
       this.triggerGameOver();
+    } else if (obs.type === 'lightning') {
+      this.sound.playLightningHit();
     } else {
       this.sound.playHit();
     }
@@ -1672,9 +1674,13 @@
         }
       }
 
-      // Collision check against Level 1 Sky Garden obstacles
+      // Collision check against obstacles & active Level 4 lightning strikes
       if (this.mode === 'playing' && !this.carpet.isInvulnerable()) {
-        var hitObs = this.level.checkCollision(this.carpet.getHitbox());
+        var checkHb = this.carpet.getHitbox();
+        var hitObs = this.level.checkCollision(checkHb);
+        if (!hitObs) {
+          hitObs = this.level.checkLightningCollision(checkHb);
+        }
         if (hitObs) {
           this.handleObstacleHit(hitObs);
         }
