@@ -1791,6 +1791,8 @@
         this._drawCrystalShelfObstacle(ctx, obs, time);
       } else if (this.levelNumber === 4) {
         this._drawStormKeepObstacle(ctx, obs, time);
+      } else if (this.levelNumber === 5) {
+        this._drawGoldenTempleObstacle(ctx, obs, time);
       } else if (this.levelNumber === 2) {
         this._drawValleyMountainObstacle(ctx, obs, time);
       } else {
@@ -3328,6 +3330,78 @@
 
     // Crisp shelf top edge highlight
     ctx.fillStyle = '#8fbfff';
+    ctx.fillRect(-62 * s, -2 * s, 124 * s, 4 * s);
+  };
+
+  Level1SkyGarden.prototype._drawGoldenTempleObstacle = function (ctx, obs, time) {
+    var s = obs.scale;
+    var flash = obs.hitFlash;
+
+    // Radiant golden aura behind floating temple shrine obstacle
+    var halo = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, 92 * s);
+    halo.addColorStop(0, flash > 0 ? 'rgba(255, 110, 110, 0.56)' : 'rgba(255, 224, 120, 0.42)');
+    halo.addColorStop(1, 'rgba(255, 210, 90, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, 2 * s, 92 * s, 58 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mini magical waterfall plunging off left corner (decorative)
+    var wfGrad = ctx.createLinearGradient(0, 0, 0, 88 * s);
+    wfGrad.addColorStop(0, 'rgba(180, 250, 255, 0.85)');
+    wfGrad.addColorStop(1, 'rgba(255, 248, 210, 0)');
+    ctx.fillStyle = wfGrad;
+    ctx.fillRect(-44 * s, 2 * s, 10 * s, 88 * s);
+
+    // Ivory marble floating base
+    ctx.beginPath();
+    ctx.moveTo(-66 * s, 0);
+    ctx.lineTo(-50 * s, 26 * s);
+    ctx.lineTo(-22 * s, 44 * s);
+    ctx.lineTo(0, 56 * s);
+    ctx.lineTo(28 * s, 42 * s);
+    ctx.lineTo(54 * s, 24 * s);
+    ctx.lineTo(66 * s, 0);
+    ctx.closePath();
+    var rg = ctx.createLinearGradient(0, 0, 0, 56 * s);
+    rg.addColorStop(0, flash > 0 ? '#ffc4c8' : '#f2e8d5');
+    rg.addColorStop(0.55, flash > 0 ? '#c44b5c' : '#b8a89c');
+    rg.addColorStop(1, flash > 0 ? '#6e2230' : '#6e5e66');
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.strokeStyle = flash > 0 ? '#ffe0e4' : '#ffd970';
+    ctx.lineWidth = Math.max(1.5, 2.3 * s);
+    ctx.stroke();
+
+    // Twin golden sanctuary pillars
+    ctx.fillStyle = '#f5c249';
+    ctx.fillRect(-30 * s, -42 * s, 10 * s, 42 * s);
+    ctx.fillRect(20 * s, -42 * s, 10 * s, 42 * s);
+    ctx.strokeStyle = '#fff5cf';
+    ctx.lineWidth = Math.max(1.1, 1.6 * s);
+    ctx.strokeRect(-30 * s, -42 * s, 10 * s, 42 * s);
+    ctx.strokeRect(20 * s, -42 * s, 10 * s, 42 * s);
+
+    // Glowing cyan lotus orb inside shrine
+    var lp = 0.8 + 0.2 * Math.sin(time * 5 + obs.seed);
+    ctx.fillStyle = 'rgba(130, 248, 255, ' + lp.toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(0, -22 * s, 9 * s * lp, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Golden pagoda roof crown
+    ctx.fillStyle = flash > 0 ? '#e36478' : '#f2b83e';
+    ctx.beginPath();
+    ctx.moveTo(-44 * s, -40 * s);
+    ctx.quadraticCurveTo(0, -76 * s, 44 * s, -40 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fff7d6';
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.stroke();
+
+    // Top golden marble lip
+    ctx.fillStyle = '#fff3c4';
     ctx.fillRect(-62 * s, -2 * s, 124 * s, 4 * s);
   };
 

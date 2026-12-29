@@ -1035,6 +1035,20 @@ input {
   color: transparent;
 }
 
+.l5-intro-panel {
+  width: min(92vw, 440px);
+  border-color: rgba(255, 224, 128, 0.72);
+  box-shadow: var(--shadow-deep), 0 0 44px rgba(255, 214, 98, 0.34);
+}
+
+.temple-title {
+  background: linear-gradient(180deg, #fffef5 0%, #ffe680 48%, #f2a93b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(255, 218, 102, 0.55));
+}
+
 .intro-list {
   list-style: none;
   display: flex;

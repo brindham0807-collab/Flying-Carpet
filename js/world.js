@@ -27,6 +27,7 @@
     this.lightningTimer = 2.8;
     this.lightningFlash = 0;
     this.lightningBolt = null;
+    this.skyLanterns = [];
     this._initEntities();
   }
 
@@ -155,6 +156,19 @@
         len: rand(14, 26),
         speed: rand(520, 760),
         alpha: rand(0.18, 0.42)
+      });
+    }
+
+    // Glowing floating sky lanterns for Level 5: Sky Temple
+    this.skyLanterns = [];
+    for (i = 0; i < 16; i += 1) {
+      this.skyLanterns.push({
+        x: rand(0, this.width),
+        y: rand(this.height * 0.14, this.height * 0.92),
+        size: rand(5.5, 11),
+        speedX: rand(14, 30),
+        speedY: rand(10, 22),
+        phase: rand(0, Math.PI * 2)
       });
     }
   };
@@ -288,6 +302,7 @@
     scaleList(this.caveClustersFar);
     scaleList(this.caveClustersMid);
     scaleList(this.raindrops);
+    scaleList(this.skyLanterns);
   };
 
   World.prototype.update = function (dt, speedFactor) {
@@ -441,6 +456,17 @@
         this.lightningBolt = null;
       }
     }
+
+    // Drift glowing Sky Temple lanterns softly upward
+    for (i = 0; i < this.skyLanterns.length; i += 1) {
+      var lt = this.skyLanterns[i];
+      lt.x -= lt.speedX * speedMul * dt;
+      lt.y -= (lt.speedY + Math.sin(this.time * 1.4 + lt.phase) * 4) * dt;
+      if (lt.y < -28 || lt.x < -28) {
+        lt.y = this.height + rand(16, 64);
+        lt.x = rand(this.width * 0.1, this.width + 120);
+      }
+    }
   };
 
   World.prototype.drawBackground = function (ctx, theme, quality) {
@@ -481,8 +507,11 @@
       this._drawAurora(ctx, w, h);
     }
 
-    // 4. Sun or Moon with atmospheric rays
+    // 4. Sun or Moon with atmospheric rays (+ sacred golden halo rings in Sky Temple!)
     this._drawCelestialBody(ctx, w, h, theme);
+    if (theme.goldenGlow) {
+      this._drawSacredSunRings(ctx, w, h, theme);
+    }
 
     // 5. Distant gliding birds
     this._drawBirds(ctx, theme);
@@ -493,9 +522,11 @@
       this._drawCloud(ctx, this.cloudsFar[i], theme.cloudFar, 0.72);
     }
 
-    // 7. Far floating islands / alpine mountains / dark fantasy castles
+    // 7. Far floating islands / alpine mountains / dark fantasy castles / golden Sky Temples
     for (i = 0; i < this.islandsFar.length; i += 1) {
-      if (theme.castles) {
+      if (theme.temples) {
+        this._drawFloatingTemple(ctx, this.islandsFar[i], theme, 0.8);
+      } else if (theme.castles) {
         this._drawFloatingCastle(ctx, this.islandsFar[i], theme, 0.78);
       } else if (theme.mountains) {
         this._drawFloatingMountain(ctx, this.islandsFar[i], theme, 0.78);
@@ -528,9 +559,11 @@
       this._drawCloud(ctx, this.cloudsMid[i], theme.cloudMid, 0.88);
     }
 
-    // 10. Hero mid floating islands / alpine mountains / floating castles
+    // 10. Hero mid floating islands / alpine mountains / floating castles / golden Sky Temples
     for (i = 0; i < this.islandsMid.length; i += 1) {
-      if (theme.castles) {
+      if (theme.temples) {
+        this._drawFloatingTemple(ctx, this.islandsMid[i], theme, 0.98);
+      } else if (theme.castles) {
         this._drawFloatingCastle(ctx, this.islandsMid[i], theme, 0.96);
       } else if (theme.mountains) {
         this._drawFloatingMountain(ctx, this.islandsMid[i], theme, 0.96);
@@ -1221,6 +1254,186 @@
 
       ctx.restore();
     }
+
+    // Glowing floating golden sky lanterns for Level 5: Sky Temple
+    if (theme.goldenGlow) {
+      var ltLimit = Math.max(8, Math.round(this.skyLanterns.length * quality.particleScale));
+      ctx.save();
+      for (i = 0; i < ltLimit; i += 1) {
+        var lt = this.skyLanterns[i];
+        var swayX = lt.x + Math.sin(this.time * 1.8 + lt.phase) * 5;
+        var pulse = 0.8 + 0.2 * Math.sin(this.time * 3.5 + lt.phase);
+        var lg = ctx.createRadialGradient(swayX, lt.y, 1, swayX, lt.y, lt.size * 3.2 * pulse);
+        lg.addColorStop(0, 'rgba(255, 240, 152, 0.72)');
+        lg.addColorStop(0.5, 'rgba(255, 198, 72, 0.26)');
+        lg.addColorStop(1, 'rgba(255, 180, 60, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(swayX, lt.y, lt.size * 3.2 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff5bf';
+        ctx.beginPath();
+        ctx.ellipse(swayX, lt.y, lt.size * 0.58, lt.size * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  };
+
+  World.prototype._drawSacredSunRings = function (ctx, w, h, theme) {
+    var cx = theme.sun.x * w;
+    var cy = theme.sun.y * h;
+    var r = theme.sun.radius * Math.max(0.75, Math.min(1.25, Math.min(w, h) / 720));
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = 'rgba(255, 242, 180, 0.34)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(this.time * 0.08);
+    ctx.strokeStyle = 'rgba(255, 248, 210, 0.42)';
+    ctx.setLineDash([12, 14]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  };
+
+  World.prototype._drawFloatingTemple = function (ctx, isl, theme, opacity) {
+    var pal = theme.island;
+    var s = isl.scale;
+    var x = isl.x;
+    var y = isl.y + Math.sin(this.time * 0.68 + isl.bobPhase) * (isl.bobAmp * 0.75);
+    var w = isl.width * 1.15;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(x, y);
+
+    // 1. Magical twin cascading waterfalls pouring symmetrically off the marble terrace
+    var wfOffsets = [-w * 0.3, w * 0.3];
+    for (var wf = 0; wf < wfOffsets.length; wf += 1) {
+      var wfX = wfOffsets[wf];
+      var wfW = 14 * s;
+      var wfLen = isl.rockDepth * 1.7;
+      var wfGrad = ctx.createLinearGradient(0, 0, 0, wfLen);
+      wfGrad.addColorStop(0, pal.waterfall);
+      wfGrad.addColorStop(0.65, 'rgba(182, 248, 255, 0.65)');
+      wfGrad.addColorStop(1, 'rgba(255, 248, 210, 0)');
+      ctx.fillStyle = wfGrad;
+      ctx.fillRect(wfX - wfW * 0.5, 2 * s, wfW, wfLen);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = Math.max(1.2, 1.9 * s);
+      for (var st = 0; st < 2; st += 1) {
+        var off = (this.time * 115 + st * 38 + wf * 20) % (wfLen * 0.82);
+        ctx.beginPath();
+        ctx.moveTo(wfX + (st === 0 ? -2.5 : 2.5) * s, off);
+        ctx.lineTo(wfX + (st === 0 ? -2.5 : 2.5) * s, off + 20 * s);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Sculpted ivory-marble floating island underside
+    var rockGrad = ctx.createLinearGradient(-w * 0.4, 0, w * 0.4, isl.rockDepth);
+    rockGrad.addColorStop(0, pal.rockLight);
+    rockGrad.addColorStop(0.55, pal.rockMid);
+    rockGrad.addColorStop(1, pal.rockDark);
+    ctx.fillStyle = rockGrad;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.4, isl.rockDepth * 0.4);
+    ctx.lineTo(-w * 0.16, isl.rockDepth * 0.78);
+    ctx.lineTo(0, isl.rockDepth * 1.05);
+    ctx.lineTo(w * 0.2, isl.rockDepth * 0.76);
+    ctx.lineTo(w * 0.42, isl.rockDepth * 0.38);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft golden underside glow aura
+    var goldAura = ctx.createRadialGradient(0, -34 * s, 10 * s, 0, -34 * s, 96 * s);
+    goldAura.addColorStop(0, 'rgba(255, 232, 140, 0.36)');
+    goldAura.addColorStop(1, 'rgba(255, 224, 120, 0)');
+    ctx.fillStyle = goldAura;
+    ctx.beginPath();
+    ctx.arc(0, -34 * s, 96 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Stepped ivory-and-gold marble terrace base
+    ctx.fillStyle = '#f5ecd8';
+    ctx.fillRect(-w * 0.46, -8 * s, w * 0.92, 12 * s);
+    ctx.fillStyle = '#ffd66b';
+    ctx.fillRect(-w * 0.46, -11 * s, w * 0.92, 3.5 * s);
+    ctx.fillStyle = '#e8dac2';
+    ctx.fillRect(-w * 0.36, -18 * s, w * 0.72, 8 * s);
+
+    // 4. Gleaming fluted golden pillars
+    var pillarXs = [-w * 0.28, -w * 0.12, w * 0.12, w * 0.28];
+    for (var p = 0; p < pillarXs.length; p += 1) {
+      var px = pillarXs[p];
+      var pg = ctx.createLinearGradient(px - 6 * s, 0, px + 6 * s, 0);
+      pg.addColorStop(0, '#c8861e');
+      pg.addColorStop(0.45, '#fff0ad');
+      pg.addColorStop(1, '#b87414');
+      ctx.fillStyle = pg;
+      ctx.fillRect(px - 5 * s, -66 * s, 10 * s, 49 * s);
+      // Ornate gold capital & base
+      ctx.fillStyle = '#ffe585';
+      ctx.fillRect(px - 7.5 * s, -69 * s, 15 * s, 4 * s);
+      ctx.fillRect(px - 7.5 * s, -20 * s, 15 * s, 4 * s);
+    }
+
+    // Glowing sanctuary core gem suspended between center pillars
+    var corePulse = 0.8 + 0.2 * Math.sin(this.time * 4.5 + isl.bobPhase);
+    ctx.fillStyle = 'rgba(130, 248, 255, ' + corePulse.toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.arc(0, -44 * s, 10 * s * corePulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -44 * s, 5 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Sweeping ornate golden pagoda/dome roof + celestial lotus spire
+    var roofGrad = ctx.createLinearGradient(0, -108 * s, 0, -64 * s);
+    roofGrad.addColorStop(0, '#fff2b0');
+    roofGrad.addColorStop(0.5, '#f2b83e');
+    roofGrad.addColorStop(1, '#ba7616');
+    ctx.fillStyle = roofGrad;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.42, -66 * s);
+    ctx.quadraticCurveTo(-w * 0.2, -74 * s, -w * 0.16, -86 * s);
+    ctx.quadraticCurveTo(0, -112 * s, w * 0.16, -86 * s);
+    ctx.quadraticCurveTo(w * 0.2, -74 * s, w * 0.42, -66 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#fff5cf';
+    ctx.lineWidth = Math.max(1.2, 2.0 * s);
+    ctx.stroke();
+
+    // Glowing celestial sun spire crowning the temple
+    ctx.fillStyle = '#ffe682';
+    ctx.fillRect(-2.5 * s, -124 * s, 5 * s, 24 * s);
+    ctx.fillStyle = '#fffef0';
+    ctx.beginPath();
+    ctx.arc(0, -128 * s, 7 * s * corePulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hanging glowing golden lanterns beneath temple eaves
+    ctx.fillStyle = '#ffe585';
+    ctx.beginPath();
+    ctx.arc(-w * 0.36, -54 * s, 4.5 * s * corePulse, 0, Math.PI * 2);
+    ctx.arc(w * 0.36, -54 * s, 4.5 * s * corePulse, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   };

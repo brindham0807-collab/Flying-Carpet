@@ -161,6 +161,7 @@
     this.elModalL2Intro = document.getElementById('modal-level2-intro');
     this.elModalL3Intro = document.getElementById('modal-level3-intro');
     this.elModalL4Intro = document.getElementById('modal-level4-intro');
+    this.elModalL5Intro = document.getElementById('modal-level5-intro');
 
     this.elTouchPad = document.getElementById('touch-pad');
     this.elTouchKnob = document.getElementById('touch-knob');
@@ -254,8 +255,8 @@
         self.sound.playClick();
         self.showLevel4Intro();
       } else if (self.selectedLevel === 5) {
-        self.sound.playStart();
-        self.startFlight(5);
+        self.sound.playClick();
+        self.showLevel5Intro();
       } else {
         self.sound.playStart();
         self.startFlight(1);
@@ -330,10 +331,10 @@
         self._syncLevelSelectorUI();
         self.showLevel4Intro();
       } else if (self.currentLevel === 4 && self.progress.level5Unlocked) {
-        self.sound.playStart();
+        self.sound.playClick();
         self.selectedLevel = 5;
         self._syncLevelSelectorUI();
-        self.startFlight(5);
+        self.showLevel5Intro();
       } else {
         self.sound.playClick();
         self.returnToMenu();
@@ -374,6 +375,16 @@
       self.startFlight(4);
     });
     this._onClick('btn-l4-back', function () {
+      self.sound.playClick();
+      self.returnToMenu();
+    });
+
+    // Level 5 Final Intro screen buttons
+    this._onClick('btn-start-l5', function () {
+      self.sound.playStart();
+      self.startFlight(5);
+    });
+    this._onClick('btn-l5-back', function () {
       self.sound.playClick();
       self.returnToMenu();
     });
@@ -686,7 +697,7 @@
     if (isDown && this.mode === 'intro' && (code === 'Enter' || code === 'Space')) {
       e.preventDefault();
       this.sound.playStart();
-      this.startFlight(this.currentLevel === 4 ? 4 : this.currentLevel === 3 ? 3 : 2);
+      this.startFlight(this.currentLevel >= 2 && this.currentLevel <= 5 ? this.currentLevel : 2);
       return;
     }
 
@@ -1372,6 +1383,29 @@
     return true;
   };
 
+  GameApp.prototype.showLevel5Intro = function () {
+    if (!this.progress.level5Unlocked) {
+      this._showLockHint(5);
+      return false;
+    }
+    this._clearInputs();
+    this._clearTimers();
+    this._clearVictoryConfetti();
+    this.currentLevel = 5;
+    this.selectedLevel = 5;
+    this.mode = 'intro';
+    this.openModal = 'level5-intro';
+    this._hideAllModals();
+    this.elMenu.classList.add('hidden');
+    this.elHud.classList.add('hidden');
+    this.elHint.classList.add('hidden');
+    if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
+    this.sound.setAmbienceActive(false);
+    this._updateTouchVisibility();
+    if (this.elModalL5Intro) this.elModalL5Intro.classList.remove('hidden');
+    return true;
+  };
+
   GameApp.prototype.triggerLevelComplete = function () {
     this._clearInputs();
     this._clearTimers();
@@ -1620,6 +1654,8 @@
       this.elModalL3Intro.classList.remove('hidden');
     } else if (name === 'level4-intro' && this.elModalL4Intro) {
       this.elModalL4Intro.classList.remove('hidden');
+    } else if (name === 'level5-intro' && this.elModalL5Intro) {
+      this.elModalL5Intro.classList.remove('hidden');
     }
   };
 
@@ -1642,6 +1678,7 @@
     if (this.elModalL2Intro) this.elModalL2Intro.classList.add('hidden');
     if (this.elModalL3Intro) this.elModalL3Intro.classList.add('hidden');
     if (this.elModalL4Intro) this.elModalL4Intro.classList.add('hidden');
+    if (this.elModalL5Intro) this.elModalL5Intro.classList.add('hidden');
   };
 
   GameApp.prototype._resize = function () {
