@@ -490,6 +490,79 @@ input {
   background: linear-gradient(90deg, #7ef7ff, #ffd66b);
 }
 
+.hud-wind-pill {
+  gap: 6px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.wind-arrow-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.wind-arrow {
+  width: 17px;
+  height: 17px;
+  color: var(--gold-300);
+  transition: transform 0.22s ease, color 0.2s ease;
+}
+
+.wind-calm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 244, 214, 0.55);
+}
+
+.wind-meter {
+  display: inline-block;
+  width: 34px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.wind-meter-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9efcff, #ffd66b);
+  transition: width 0.14s ease, background 0.2s ease;
+}
+
+.hud-wind-pill.wind-up {
+  border-color: rgba(132, 248, 238, 0.82);
+  box-shadow: 0 0 14px rgba(116, 240, 232, 0.34);
+}
+.hud-wind-pill.wind-up .wind-arrow { color: #8cfff5; }
+.hud-wind-pill.wind-up .wind-meter-fill { background: #7cf5ea; }
+
+.hud-wind-pill.wind-down {
+  border-color: rgba(176, 166, 255, 0.82);
+  box-shadow: 0 0 14px rgba(148, 138, 255, 0.34);
+}
+.hud-wind-pill.wind-down .wind-arrow { color: #c4bcff; }
+.hud-wind-pill.wind-down .wind-meter-fill { background: #9c92ff; }
+
+.hud-wind-pill.wind-right {
+  border-color: rgba(255, 224, 128, 0.88);
+  box-shadow: 0 0 14px rgba(255, 214, 102, 0.36);
+}
+.hud-wind-pill.wind-right .wind-arrow { color: #ffe078; }
+.hud-wind-pill.wind-right .wind-meter-fill { background: #ffd45e; }
+
+.hud-wind-pill.wind-left {
+  border-color: rgba(255, 168, 152, 0.86);
+  box-shadow: 0 0 14px rgba(255, 138, 122, 0.34);
+}
+.hud-wind-pill.wind-left .wind-arrow { color: #ffb2a3; }
+.hud-wind-pill.wind-left .wind-meter-fill { background: #ff9480; }
+
 .portal-banner {
   position: absolute;
   top: calc(74px + var(--safe-top));
@@ -1147,6 +1220,10 @@ kbd {
 
   .progress-track {
     width: 38px;
+  }
+
+  .wind-meter {
+    display: none;
   }
 
   .hud-pill {

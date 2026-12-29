@@ -32,6 +32,7 @@
     this.hitFlashTimer = 0;
     this.portalBannerTimer = null;
     this.lockHintTimer = null;
+    this.activeWind = { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
 
     this.world = new G.World(this.viewWidth, this.viewHeight);
     this.level = new G.Level1SkyGarden(this.viewWidth, this.viewHeight, { top: 68, right: 8, bottom: 18, left: 8 }, 1);
@@ -98,6 +99,11 @@
     this.elStars = document.getElementById('hud-stars');
     this.elProgressPill = document.querySelector('.hud-progress-pill');
     this.elProgressFill = document.getElementById('hud-progress-fill');
+    this.elWindPill = document.getElementById('hud-wind');
+    this.elWindArrow = document.getElementById('wind-arrow');
+    this.elWindCalmDot = document.getElementById('wind-calm-dot');
+    this.elWindLabel = document.getElementById('wind-label');
+    this.elWindStrengthFill = document.getElementById('wind-strength-fill');
     this.elAvoided = document.getElementById('hud-avoided');
     this.elAltitude = document.getElementById('hud-altitude');
     this.elSpeed = document.getElementById('hud-speed');
@@ -970,15 +976,18 @@
     this.elapsedTime = 0;
     this.shakeTimer = 0;
     this.hitFlashTimer = 0;
+    this.activeWind = { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
     if (this.elHitFlash) this.elHitFlash.classList.remove('active');
     if (this.elPortalBanner) this.elPortalBanner.classList.add('hidden');
     if (this.elLivesPill) this.elLivesPill.classList.remove('damage-pulse');
     if (this.elScorePill) this.elScorePill.classList.remove('score-pulse');
     if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
+    if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
     this._updateLivesUI(false);
+    this._updateWindUI();
 
     var insets = this._getPlayableInsets();
     this.level.reset(this.viewWidth, this.viewHeight, insets, this.currentLevel);
@@ -1110,13 +1119,43 @@
     }
   };
 
+  GameApp.prototype._updateWindUI = function () {
+    if (!this.elWindPill) return;
+    if (this.currentLevel !== 2) {
+      this.elWindPill.classList.add('hidden');
+      return;
+    }
+    this.elWindPill.classList.remove('hidden');
+    var w = this.activeWind || { dir: 'calm', label: 'Calm', strength: 0, active: false };
+
+    this.elWindPill.classList.remove('wind-up', 'wind-down', 'wind-left', 'wind-right');
+    if (w.active && w.dir !== 'calm') {
+      this.elWindPill.classList.add('wind-' + w.dir);
+      var angleDeg = w.dir === 'up' ? -90 : w.dir === 'down' ? 90 : w.dir === 'left' ? 180 : 0;
+      if (this.elWindArrow) {
+        this.elWindArrow.classList.remove('hidden');
+        this.elWindArrow.style.transform = 'rotate(' + angleDeg + 'deg)';
+      }
+      if (this.elWindCalmDot) this.elWindCalmDot.classList.add('hidden');
+      if (this.elWindLabel) this.elWindLabel.textContent = w.label;
+      if (this.elWindStrengthFill) {
+        this.elWindStrengthFill.style.width = Math.round(Math.max(12, w.strength * 100)) + '%';
+      }
+    } else {
+      if (this.elWindArrow) this.elWindArrow.classList.add('hidden');
+      if (this.elWindCalmDot) this.elWindCalmDot.classList.remove('hidden');
+      if (this.elWindLabel) this.elWindLabel.textContent = 'Calm';
+      if (this.elWindStrengthFill) this.elWindStrengthFill.style.width = '0%';
+    }
+  };
+
   GameApp.prototype._updateHud = function () {
     if (this.mode !== 'playing') return;
     var safe = this.carpet.lastBounds;
     var spanY = Math.max(1, safe.bottom - safe.top);
     var altRatio = 1 - Math.max(0, Math.min(1, (this.carpet.y - safe.top) / spanY));
     var altitude = Math.round(180 + altRatio * 680);
-    var baseKnots = 12 + this.carpet.boostAmount * 14 + Math.hypot(this.carpet.vx, this.carpet.vy) * 0.04;
+    var baseKnots = 12 + this.carpet.boostAmount * 14 + Math.hypot(this.carpet.vx + this.carpet.windVx, this.carpet.vy + this.carpet.windVy) * 0.04;
     this.elAltitude.textContent = altitude + ' m';
     this.elSpeed.textContent = Math.round(baseKnots) + ' kt';
     if (this.elAvoided) {
@@ -1125,6 +1164,7 @@
     if (this.elHeading) {
       this.elHeading.textContent = this.carpet.getDirectionLabel();
     }
+    this._updateWindUI();
   };
 
   GameApp.prototype._loop = function (now) {
@@ -1152,9 +1192,16 @@
         this.level.update(dt, speedFactor, this.carpet.x);
       }
 
-      // Gentle swaying Windy Valley breeze during Level 2 flight (stays fun & fair!)
+      // Sample smooth Wind Zone force in Level 2 (returns calm 0,0 in Level 1)
       if (this.mode === 'playing' && this.currentLevel === 2) {
-        var breezeY = Math.sin(this.world.time * 1.45) * 18;
+        this.activeWind = this.level.getWindForceAt(this.carpet.x, this.carpet.y);
+      } else {
+        this.activeWind = { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
+      }
+
+      // Gentle swaying ambient valley breeze outside intense zones (kept mild so controls stay effortless)
+      if (this.mode === 'playing' && this.currentLevel === 2 && !this.activeWind.active) {
+        var breezeY = Math.sin(this.world.time * 1.45) * 14;
         this.carpet.y += breezeY * dt;
       }
 
@@ -1169,7 +1216,8 @@
         this.mode === 'intro' ? 'menu' : (this.mode === 'gameover' || this.mode === 'complete') ? 'paused' : this.mode,
         this.settings.sensitivity,
         quality,
-        carpetStyle
+        carpetStyle,
+        this.activeWind
       );
 
       // Star collection & Finish Portal checks

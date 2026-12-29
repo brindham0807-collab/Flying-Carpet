@@ -16,6 +16,9 @@
     this.y = y || 300;
     this.vx = 0;
     this.vy = 0;
+    this.windVx = 0;
+    this.windVy = 0;
+    this.windIntensity = 0;
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -52,6 +55,9 @@
     this.y = y;
     this.vx = 0;
     this.vy = 0;
+    this.windVx = 0;
+    this.windVy = 0;
+    this.windIntensity = 0;
     this.tilt = 0;
     this.stretchX = 1;
     this.squashY = 1;
@@ -159,7 +165,7 @@
     return 'West';
   };
 
-  FlyingCarpet.prototype.update = function (dt, bounds, input, mode, sensitivity, quality, style) {
+  FlyingCarpet.prototype.update = function (dt, bounds, input, mode, sensitivity, quality, style, windForce) {
     this.time += dt;
     var w = Math.max(320, bounds.width || 1280);
     var h = Math.max(240, bounds.height || 720);
@@ -249,6 +255,18 @@
       this.x += this.vx * dt;
       this.y += this.vy * dt;
 
+      // Smooth balanced wind zone push (player steering always stays stronger & responsive!)
+      var targetWindX = windForce && windForce.active ? windForce.x : 0;
+      var targetWindY = windForce && windForce.active ? windForce.y : 0;
+      var targetWindInt = windForce && windForce.active ? windForce.strength : 0;
+      this.windVx = expLerp(this.windVx, targetWindX, 6.2, dt);
+      this.windVy = expLerp(this.windVy, targetWindY, 6.2, dt);
+      this.windIntensity = expLerp(this.windIntensity, targetWindInt, 6.2, dt);
+      if (Math.abs(this.windVx) < 0.6) this.windVx = 0;
+      if (Math.abs(this.windVy) < 0.6) this.windVy = 0;
+      this.x += this.windVx * dt;
+      this.y += this.windVy * dt;
+
       // Gentle buoyant hover wave overlaid without drifting out of bounds
       var hoverDrift = Math.sin(this.time * 2.5) * (isActivelySteering ? 7 : 14);
       this.y += hoverDrift * dt;
@@ -277,10 +295,10 @@
 
     // Track normalized movement intensity for animations & wind effects
     var currentSpeed = Math.hypot(this.vx, this.vy);
-    this.speedRatio = clamp(currentSpeed / 360, 0, 1.35);
+    this.speedRatio = clamp(currentSpeed / 360 + this.windIntensity * 0.25, 0, 1.4);
 
     // Cloth wave advances smoothly without phase jumps when speed changes
-    var waveSpeed = 6.2 + this.speedRatio * 3.8 + this.boostAmount * 4.8;
+    var waveSpeed = 6.2 + this.speedRatio * 3.8 + this.windIntensity * 3.2 + this.boostAmount * 4.8;
     this.wavePhase += dt * waveSpeed;
     this.windOffset += dt * (110 + this.speedRatio * 140 + this.boostAmount * 190);
 

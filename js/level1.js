@@ -39,6 +39,58 @@
     { gapX: 380, type: 'platform', yRatio: 0.28, size: 1.0, moveAxis: 'x', moveSpeed: 1.12, moveRangeX: 78 }
   ];
 
+  // Special Wind Zones for Level 2: Windy Valley.
+  // Balanced forces (~145-170 px/s) so players ALWAYS retain strong control (320 px/s base, 470 boost).
+  var WIND_ZONE_STYLES = {
+    up: {
+      label: 'Updraft',
+      vx: 0,
+      vy: -165,
+      fill: 'rgba(116, 240, 232, 0.16)',
+      border: 'rgba(152, 252, 245, 0.56)',
+      streak: 'rgba(220, 255, 252, 0.72)',
+      particle: '#a8fff6',
+      angle: -Math.PI * 0.5
+    },
+    down: {
+      label: 'Downdraft',
+      vx: 0,
+      vy: 160,
+      fill: 'rgba(148, 138, 255, 0.16)',
+      border: 'rgba(182, 174, 255, 0.56)',
+      streak: 'rgba(232, 228, 255, 0.7)',
+      particle: '#cbc4ff',
+      angle: Math.PI * 0.5
+    },
+    right: {
+      label: 'Tailwind',
+      vx: 170,
+      vy: 0,
+      fill: 'rgba(255, 214, 102, 0.16)',
+      border: 'rgba(255, 228, 146, 0.58)',
+      streak: 'rgba(255, 246, 200, 0.76)',
+      particle: '#ffe896',
+      angle: 0
+    },
+    left: {
+      label: 'Headwind',
+      vx: -145,
+      vy: 0,
+      fill: 'rgba(255, 142, 128, 0.16)',
+      border: 'rgba(255, 174, 162, 0.56)',
+      streak: 'rgba(255, 226, 218, 0.72)',
+      particle: '#ffb7a8',
+      angle: Math.PI
+    }
+  };
+
+  var WIND_ZONE_BLUEPRINT = [
+    { offsetX: 1.0, yRatio: 0.50, w: 220, h: 210, dir: 'up' },
+    { offsetX: 2.0, yRatio: 0.52, w: 250, h: 175, dir: 'right' },
+    { offsetX: 3.0, yRatio: 0.48, w: 220, h: 215, dir: 'down' },
+    { offsetX: 4.0, yRatio: 0.50, w: 240, h: 175, dir: 'left' }
+  ];
+
   // Safe corridor placements for glowing collectible stars
   var STAR_BLUEPRINT_L1 = [
     { offsetX: 0.65, yRatio: 0.68 },
@@ -93,6 +145,7 @@
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
     this.obstacles = [];
+    this.windZones = [];
     this.stars = [];
     this.starBursts = [];
     this.floatingTexts = [];
@@ -214,6 +267,95 @@
     }
   };
 
+  Level1SkyGarden.prototype._buildWindZones = function () {
+    this.windZones = [];
+    if (this.levelNumber !== 2) return;
+    var play = this._getPlayableSpan();
+    var s = this._getScale();
+    var firstX = Math.max(this.width * 0.78, 520);
+    var spacing = this.width < 640 ? 440 : 620;
+
+    for (var i = 0; i < WIND_ZONE_BLUEPRINT.length; i += 1) {
+      var bp = WIND_ZONE_BLUEPRINT[i];
+      this.windZones.push(this._createWindZone(bp, firstX + i * spacing, play, s, i + 1));
+    }
+  };
+
+  Level1SkyGarden.prototype._createWindZone = function (bp, x, play, s, id) {
+    var w = bp.w * s;
+    var h = Math.min(play.span * 0.78, bp.h * s);
+    var particles = [];
+    for (var p = 0; p < 12; p += 1) {
+      particles.push({
+        u: Math.random(),
+        v: Math.random(),
+        size: (2.0 + Math.random() * 2.8) * s,
+        speed: 0.55 + Math.random() * 0.75,
+        leaf: Math.random() < 0.4
+      });
+    }
+    return {
+      id: id,
+      dir: bp.dir,
+      x: x,
+      y: play.top + play.span * bp.yRatio,
+      yRatio: bp.yRatio,
+      rawW: bp.w,
+      rawH: bp.h,
+      w: w,
+      h: h,
+      scale: s,
+      particles: particles,
+      phase: id * 1.1
+    };
+  };
+
+  Level1SkyGarden.prototype.getWindForceAt = function (cx, cy) {
+    if (this.levelNumber !== 2 || this.windZones.length === 0) {
+      return { x: 0, y: 0, dir: 'calm', label: 'Calm', strength: 0, active: false };
+    }
+
+    var totalX = 0;
+    var totalY = 0;
+    var bestStrength = 0;
+    var bestDir = 'calm';
+    var bestLabel = 'Calm';
+
+    for (var i = 0; i < this.windZones.length; i += 1) {
+      var z = this.windZones[i];
+      var halfW = z.w * 0.5;
+      var halfH = z.h * 0.5;
+      var dx = cx - z.x;
+      var dy = cy - z.y;
+      if (Math.abs(dx) > halfW || Math.abs(dy) > halfH) continue;
+
+      // Smooth ramp-in across outer 22% edges so wind never snaps abruptly
+      var nx = 1 - Math.abs(dx) / halfW;
+      var ny = 1 - Math.abs(dy) / halfH;
+      var edgeFactor = Math.min(1, Math.min(nx, ny) / 0.28);
+      // Smoothstep curve for velvety transitions
+      var strength = edgeFactor * edgeFactor * (3 - 2 * edgeFactor);
+      var style = WIND_ZONE_STYLES[z.dir] || WIND_ZONE_STYLES.right;
+
+      totalX += style.vx * strength;
+      totalY += style.vy * strength;
+      if (strength > bestStrength) {
+        bestStrength = strength;
+        bestDir = z.dir;
+        bestLabel = style.label;
+      }
+    }
+
+    return {
+      x: totalX,
+      y: totalY,
+      dir: bestDir,
+      label: bestLabel,
+      strength: Math.min(1, bestStrength),
+      active: bestStrength > 0.04
+    };
+  };
+
   Level1SkyGarden.prototype._buildStars = function () {
     this.stars = [];
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
@@ -274,6 +416,7 @@
     }
 
     this._buildStars();
+    this._buildWindZones();
   };
 
   Level1SkyGarden.prototype.resize = function (width, height, insets) {
@@ -311,6 +454,15 @@
       this.portal.scale = s;
       this.portal.r = 56 * s;
     }
+
+    for (i = 0; i < this.windZones.length; i += 1) {
+      var wz = this.windZones[i];
+      wz.x *= sx;
+      wz.y = play.top + play.span * wz.yRatio;
+      wz.scale = s;
+      wz.w = wz.rawW * s;
+      wz.h = Math.min(play.span * 0.78, wz.rawH * s);
+    }
   };
 
   Level1SkyGarden.prototype.spawnPortal = function () {
@@ -329,12 +481,13 @@
       pulse: 0
     };
 
-    // Clear any obstacle near the portal zone so the player has a joyful unobstructed finish!
+    // Clear any obstacle or wind zone near the portal zone so the player has a joyful unobstructed finish!
     for (var i = this.obstacles.length - 1; i >= 0; i -= 1) {
       if (this.obstacles[i].x > this.width * 0.48) {
         this.obstacles.splice(i, 1);
       }
     }
+    this.windZones = [];
   };
 
   Level1SkyGarden.prototype.update = function (dt, speedFactor, carpetX) {
@@ -381,7 +534,45 @@
       }
     }
 
-    // 2. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
+    // 2. Update Level 2 special wind zones & internal flying particles
+    var rightmostZoneX = this.width + 80;
+    for (i = 0; i < this.windZones.length; i += 1) {
+      if (this.windZones[i].x > rightmostZoneX) {
+        rightmostZoneX = this.windZones[i].x;
+      }
+    }
+    for (i = this.windZones.length - 1; i >= 0; i -= 1) {
+      var wz = this.windZones[i];
+      wz.x -= speed * dt;
+      for (var wp = 0; wp < wz.particles.length; wp += 1) {
+        var pt = wz.particles[wp];
+        if (wz.dir === 'up') {
+          pt.v -= pt.speed * dt * 0.9;
+          if (pt.v < 0) { pt.v += 1; pt.u = Math.random(); }
+        } else if (wz.dir === 'down') {
+          pt.v += pt.speed * dt * 0.9;
+          if (pt.v > 1) { pt.v -= 1; pt.u = Math.random(); }
+        } else if (wz.dir === 'right') {
+          pt.u += pt.speed * dt * 0.95;
+          if (pt.u > 1) { pt.u -= 1; pt.v = Math.random(); }
+        } else {
+          pt.u -= pt.speed * dt * 0.95;
+          if (pt.u < 0) { pt.u += 1; pt.v = Math.random(); }
+        }
+      }
+      if (wz.x + wz.w * 0.5 < -80) {
+        if (!this.portalOpened) {
+          var spacingZ = this.width < 640 ? 460 : 640;
+          wz.x = Math.max(this.width + wz.w * 0.8, rightmostZoneX + spacingZ);
+          wz.y = play.top + play.span * wz.yRatio;
+          rightmostZoneX = wz.x;
+        } else {
+          this.windZones.splice(i, 1);
+        }
+      }
+    }
+
+    // 3. Update glowing collectible stars (recycle missed stars ahead so player can always get 5/5)
     var rightmostStarX = this.width + 60;
     for (i = 0; i < this.stars.length; i += 1) {
       st = this.stars[i];
@@ -548,6 +739,13 @@
 
   Level1SkyGarden.prototype.draw = function (ctx, time) {
     var i;
+    // Draw Level 2 special wind zones behind obstacles & stars for crystal-clear depth
+    for (i = 0; i < this.windZones.length; i += 1) {
+      var wz = this.windZones[i];
+      if (wz.x + wz.w * 0.5 < -40 || wz.x - wz.w * 0.5 > this.width + 40) continue;
+      this._drawWindZone(ctx, wz, time);
+    }
+
     // Draw subtle glide track guides behind horizontally moving platforms for predictable reading
     for (i = 0; i < this.obstacles.length; i += 1) {
       var pObs = this.obstacles[i];
@@ -1178,6 +1376,102 @@
     // Top sunlit grassy/snow rim
     ctx.fillStyle = flash > 0 ? '#ffd6cf' : '#e6f5ff';
     ctx.fillRect(-halfW + 12 * s, -halfH + 2 * s, (halfW - 12 * s) * 2, 4.5 * s);
+  };
+
+  Level1SkyGarden.prototype._drawWindZone = function (ctx, z, time) {
+    var style = WIND_ZONE_STYLES[z.dir] || WIND_ZONE_STYLES.right;
+    var s = z.scale;
+    var halfW = z.w * 0.5;
+    var halfH = z.h * 0.5;
+    var rad = Math.min(28 * s, Math.min(halfW, halfH) * 0.35);
+
+    ctx.save();
+    ctx.translate(z.x, z.y);
+
+    // Translucent rounded wind zone corridor
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(-halfW, -halfH, z.w, z.h, rad);
+    } else {
+      ctx.rect(-halfW, -halfH, z.w, z.h);
+    }
+    ctx.fillStyle = style.fill;
+    ctx.fill();
+
+    // Soft dashed animated border outline
+    ctx.strokeStyle = style.border;
+    ctx.lineWidth = Math.max(1.5, 2.2 * s);
+    ctx.setLineDash([10 * s, 8 * s]);
+    ctx.lineDashOffset = -time * 36 * (z.dir === 'left' || z.dir === 'up' ? -1 : 1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Clip interior for flowing chevron streamlines and flying particles
+    ctx.save();
+    ctx.clip();
+
+    // Animated directional wind chevron bands
+    ctx.strokeStyle = style.streak;
+    ctx.lineWidth = Math.max(1.6, 2.6 * s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    var chevCount = 3;
+    var travelSpan = z.dir === 'up' || z.dir === 'down' ? z.h : z.w;
+    for (var c = 0; c < chevCount; c += 1) {
+      var frac = ((time * 0.65 + c / chevCount + z.phase * 0.1) % 1);
+      ctx.save();
+      if (z.dir === 'up') {
+        ctx.translate(0, halfH - frac * travelSpan);
+      } else if (z.dir === 'down') {
+        ctx.translate(0, -halfH + frac * travelSpan);
+      } else if (z.dir === 'right') {
+        ctx.translate(-halfW + frac * travelSpan, 0);
+      } else {
+        ctx.translate(halfW - frac * travelSpan, 0);
+      }
+      ctx.rotate(style.angle);
+      var edgeFade = Math.sin(frac * Math.PI);
+      ctx.globalAlpha = 0.25 + 0.6 * edgeFade;
+      var cw = 14 * s;
+      var ch = 22 * s;
+      ctx.beginPath();
+      ctx.moveTo(-cw * 0.5, -ch);
+      ctx.lineTo(cw * 0.6, 0);
+      ctx.lineTo(-cw * 0.5, ch);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Flying wind particles & fluttering valley leaves inside the zone
+    for (var p = 0; p < z.particles.length; p += 1) {
+      var pt = z.particles[p];
+      var px = -halfW + pt.u * z.w;
+      var py = -halfH + pt.v * z.h;
+      ctx.fillStyle = style.particle;
+      ctx.globalAlpha = 0.68;
+      if (pt.leaf) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(style.angle + Math.sin(time * 4 + p) * 0.45);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, pt.size * 1.9, pt.size * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, pt.size * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Small readable label badge near top rim of the wind zone
+    ctx.font = 'bold ' + Math.round(11 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = style.streak;
+    ctx.fillText(style.label.toUpperCase(), 0, -halfH + 16 * s);
+
+    ctx.restore();
   };
 
   global.G0437 = global.G0437 || {};
