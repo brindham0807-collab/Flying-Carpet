@@ -125,6 +125,18 @@
     { offsetX: 3.95, yRatio: 0.44 }
   ];
 
+  var STAR_BLUEPRINT_L3 = [
+    { offsetX: 0.65, yRatio: 0.30 },
+    { offsetX: 1.15, yRatio: 0.70 },
+    { offsetX: 1.65, yRatio: 0.24 },
+    { offsetX: 2.15, yRatio: 0.66 },
+    { offsetX: 2.65, yRatio: 0.34 },
+    { offsetX: 3.15, yRatio: 0.72 },
+    { offsetX: 3.65, yRatio: 0.28 },
+    { offsetX: 4.15, yRatio: 0.56 },
+    { offsetX: 4.65, yRatio: 0.42 }
+  ];
+
   var LEVEL_CONFIGS = {
     1: {
       number: 1,
@@ -132,6 +144,7 @@
       theme: 'garden',
       starCount: 5,
       starPoints: 100,
+      coinCount: 0,
       scrollSpeed: 148,
       gapMultiplier: 1.0,
       pattern: LEVEL1_PATTERN,
@@ -143,10 +156,23 @@
       theme: 'valley',
       starCount: 7,
       starPoints: 120,
+      coinCount: COIN_COUNT_L2,
       scrollSpeed: 186,
       gapMultiplier: 0.86,
       pattern: LEVEL2_PATTERN,
       starBlueprint: STAR_BLUEPRINT_L2
+    },
+    3: {
+      number: 3,
+      name: 'Crystal Cave',
+      theme: 'crystal',
+      starCount: 9,
+      starPoints: 140,
+      coinCount: 10,
+      scrollSpeed: 204,
+      gapMultiplier: 0.82,
+      pattern: LEVEL2_PATTERN,
+      starBlueprint: STAR_BLUEPRINT_L3
     }
   };
 
@@ -154,12 +180,12 @@
     this.width = Math.max(320, width || 1280);
     this.height = Math.max(240, height || 720);
     this.insets = insets || { top: 68, right: 8, bottom: 18, left: 8 };
-    this.levelNumber = levelNumber === 2 ? 2 : 1;
+    this.levelNumber = (levelNumber === 2 || levelNumber === 3) ? levelNumber : 1;
     var lc = LEVEL_CONFIGS[this.levelNumber];
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
-    this.totalCoins = this.levelNumber === 2 ? COIN_COUNT_L2 : 0;
+    this.totalCoins = lc.coinCount || 0;
     this.coinPoints = COIN_POINTS;
     this.coinEnergyRestore = COIN_ENERGY_RESTORE;
     this.obstacles = [];
@@ -378,14 +404,16 @@
 
   Level1SkyGarden.prototype._buildCoins = function () {
     this.coins = [];
-    if (this.levelNumber !== 2) return;
+    var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
+    var count = lc.coinCount || 0;
+    if (count <= 0) return;
     var play = this._getPlayableSpan();
     var s = this._getScale();
     var firstX = Math.max(this.width * 0.7, 460);
     var spacing = this.width < 640 ? 235 : 310;
 
-    for (var i = 0; i < COIN_COUNT_L2; i += 1) {
-      var bp = COIN_BLUEPRINT_L2[i];
+    for (var i = 0; i < count; i += 1) {
+      var bp = COIN_BLUEPRINT_L2[i % COIN_BLUEPRINT_L2.length];
       this.coins.push({
         id: i + 1,
         x: firstX + i * spacing,
@@ -427,14 +455,14 @@
     this.width = Math.max(320, width || this.width);
     this.height = Math.max(240, height || this.height);
     if (insets) this.insets = insets;
-    if (levelNumber === 1 || levelNumber === 2) {
+    if (levelNumber === 1 || levelNumber === 2 || levelNumber === 3) {
       this.levelNumber = levelNumber;
     }
     var lc = LEVEL_CONFIGS[this.levelNumber] || LEVEL_CONFIGS[1];
     this.levelName = lc.name;
     this.totalStars = lc.starCount;
     this.starPoints = lc.starPoints;
-    this.totalCoins = this.levelNumber === 2 ? COIN_COUNT_L2 : 0;
+    this.totalCoins = lc.coinCount || 0;
     this.baseScrollSpeed = lc.scrollSpeed;
 
     this.obstacles = [];
@@ -936,9 +964,13 @@
       this._drawStar(ctx, st, time);
     }
 
-    // Draw swirling Finish Portal once unlocked
+    // Draw swirling Finish Portal once unlocked (upgraded grand Windy Valley portal for Level 2+)
     if (this.portal) {
-      this._drawPortal(ctx, this.portal, time);
+      if (this.levelNumber >= 2) {
+        this._drawGrandValleyPortal(ctx, this.portal, time);
+      } else {
+        this._drawPortal(ctx, this.portal, time);
+      }
     }
 
     // Draw star collection burst VFX
@@ -1191,6 +1223,113 @@
     ctx.lineWidth = 3.5;
     ctx.strokeText('FINISH PORTAL', 0, -ry - 18 * s);
     ctx.fillText('FINISH PORTAL', 0, -ry - 18 * s);
+
+    ctx.restore();
+  };
+
+  Level1SkyGarden.prototype._drawGrandValleyPortal = function (ctx, portal, time) {
+    var s = portal.scale;
+    var rx = 50 * s;
+    var ry = 82 * s;
+    var pulse = 1 + 0.055 * Math.sin(time * 4.2);
+    var isCave = this.levelNumber === 3;
+
+    ctx.save();
+    ctx.translate(portal.x, portal.y);
+
+    // Towering vertical beacon light pillar
+    var beamGrad = ctx.createLinearGradient(0, -ry * 2.1, 0, ry * 2.1);
+    beamGrad.addColorStop(0, 'rgba(255, 240, 180, 0)');
+    beamGrad.addColorStop(0.5, isCave ? 'rgba(138, 224, 255, 0.24)' : 'rgba(255, 228, 138, 0.28)');
+    beamGrad.addColorStop(1, 'rgba(255, 240, 180, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(-rx * 0.65, -ry * 2.1, rx * 1.3, ry * 4.2);
+
+    // Grand radiant outer halo
+    var aura = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, 138 * s * pulse);
+    aura.addColorStop(0, isCave ? 'rgba(150, 246, 255, 0.78)' : 'rgba(255, 232, 132, 0.8)');
+    aura.addColorStop(0.45, isCave ? 'rgba(176, 118, 255, 0.38)' : 'rgba(92, 236, 212, 0.42)');
+    aura.addColorStop(1, 'rgba(120, 90, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 112 * s * pulse, 136 * s * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fluttering golden-emerald wind ribbon streamers trailing from the portal arch
+    ctx.save();
+    ctx.lineCap = 'round';
+    var ribbonY = [-ry * 0.55, 0, ry * 0.55];
+    for (var rb = 0; rb < ribbonY.length; rb += 1) {
+      var sy = ribbonY[rb];
+      var wave = Math.sin(time * 4.6 + rb * 1.5) * 10 * s;
+      ctx.strokeStyle = rb === 1 ? 'rgba(255, 236, 152, 0.62)' : 'rgba(130, 248, 238, 0.56)';
+      ctx.lineWidth = Math.max(2, 4.2 * s);
+      ctx.beginPath();
+      ctx.moveTo(rx * 0.92, sy);
+      ctx.quadraticCurveTo(rx + 36 * s, sy + wave, rx + 76 * s, sy - wave * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Deep swirling aurora vortex interior
+    var vortex = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, ry);
+    vortex.addColorStop(0, '#fffef2');
+    vortex.addColorStop(0.28, isCave ? '#9efcff' : '#8efce8');
+    vortex.addColorStop(0.65, isCave ? '#7b4dff' : '#2a9ab0');
+    vortex.addColorStop(1, isCave ? '#1d124d' : '#2a2258');
+    ctx.fillStyle = vortex;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Counter-rotating swirling energy rings
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.85, ry * 0.85, 0, 0, Math.PI * 2);
+    ctx.clip();
+    for (var ring = 0; ring < 4; ring += 1) {
+      var dir = ring % 2 === 0 ? 1 : -1;
+      var aStart = time * dir * (2.8 - ring * 0.4) + ring * 1.5;
+      var rr = (12 + ring * 15) * s;
+      ctx.strokeStyle = ring % 2 === 0 ? 'rgba(255, 248, 210, 0.65)' : 'rgba(130, 252, 242, 0.6)';
+      ctx.lineWidth = Math.max(1.8, 3.2 * s);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rr * 0.6, rr, 0, aStart, aStart + Math.PI * 1.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Double ornate golden + turquoise archway rings
+    ctx.strokeStyle = '#ffd970';
+    ctx.lineWidth = Math.max(4.5, 8 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = isCave ? '#b89eff' : '#7ef7e8';
+    ctx.lineWidth = Math.max(2, 3.5 * s);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx + 8 * s, ry + 8 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 8 orbiting celestial crystals & golden stars around the arch
+    for (var g = 0; g < 8; g += 1) {
+      var ga = time * 1.9 + (g * Math.PI * 2) / 8;
+      var gx = Math.cos(ga) * (rx + 15 * s);
+      var gy = Math.sin(ga) * (ry + 14 * s);
+      ctx.fillStyle = g % 2 === 0 ? '#fff5bd' : (isCave ? '#c8a8ff' : '#8affef');
+      this._drawFourPointStar(ctx, gx, gy, 8 * s, time * 2.2 + g);
+    }
+
+    // Crisp crown label pill
+    ctx.font = 'bold ' + Math.round(13.5 * Math.max(0.85, s)) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(20, 18, 48, 0.86)';
+    ctx.lineWidth = 4;
+    var label = isCave ? 'CRYSTAL PORTAL' : 'VALLEY PORTAL';
+    ctx.strokeText(label, 0, -ry - 22 * s);
+    ctx.fillStyle = '#fff8cf';
+    ctx.fillText(label, 0, -ry - 22 * s);
 
     ctx.restore();
   };

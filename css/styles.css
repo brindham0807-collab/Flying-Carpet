@@ -195,8 +195,24 @@ input {
 .level-select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 14px;
+}
+
+.level-select-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.level-select-3 .level-chip {
+  padding: 9px 6px;
+}
+
+.level-select-3 .level-chip-name {
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .level-chip {
@@ -656,10 +672,94 @@ input {
 }
 
 .complete-title {
-  background: linear-gradient(180deg, #fffdf2 0%, #9efcff 55%, #ffd970 100%);
+  background: linear-gradient(180deg, #fffdf2 0%, #9efcff 45%, #ffd970 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: victoryShimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes victoryShimmer {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(255, 224, 128, 0.35)); }
+  50% { filter: drop-shadow(0 0 18px rgba(130, 248, 255, 0.72)); }
+}
+
+.victory-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0.92;
+  animation: confettiFall linear forwards;
+}
+
+.confetti-piece.star {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(-20px) rotate(0deg) scale(0.8);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(108vh) rotate(560deg) scale(1);
+    opacity: 0;
+  }
+}
+
+.victory-panel {
+  z-index: 2;
+  animation: victoryPop 0.42s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes victoryPop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.victory-crown {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto -2px;
+  color: #ffe066;
+  filter: drop-shadow(0 0 14px rgba(255, 214, 92, 0.85));
+  animation: crownFloat 1.8s ease-in-out infinite;
+}
+
+.victory-crown svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes crownFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.08); }
+}
+
+.victory-score-pop {
+  animation: scorePop 0.5s ease 0.18s both;
 }
 
 .stats-grid-4 {

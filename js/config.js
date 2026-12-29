@@ -8,8 +8,11 @@
   var DEFAULT_PROGRESS = {
     level1Completed: false,
     level2Unlocked: false,
+    level2Completed: false,
+    level3Unlocked: false,
     bestScoreL1: 0,
-    bestScoreL2: 0
+    bestScoreL2: 0,
+    bestScoreL3: 0
   };
 
   var DEFAULT_SETTINGS = {
@@ -200,6 +203,44 @@
       },
       haze: 'rgba(148, 120, 204, 0.22)',
       moteColor: '185, 238, 255'
+    },
+    crystal: {
+      name: 'Crystal Cave',
+      skyStops: [
+        [0.0, '#0a0e29'],
+        [0.32, '#1b1d52'],
+        [0.64, '#3a2a75'],
+        [0.88, '#1e4e7a'],
+        [1.0, '#187c8c']
+      ],
+      sun: { x: 0.52, y: 0.26, radius: 42, core: '#dffcff', glow: 'rgba(104, 234, 255, 0.56)', outer: 'rgba(128, 96, 255, 0)' },
+      rayColor: 'rgba(130, 240, 255, 0.075)',
+      starAlpha: 0.85,
+      aurora: true,
+      petals: false,
+      windy: false,
+      mountains: false,
+      cloudFar: { top: '#5a6cb0', mid: '#3a3b7d', bottom: '#232457' },
+      cloudMid: { top: '#6d78c2', mid: '#414087', bottom: '#272459' },
+      cloudNear: { top: 'rgba(132, 224, 255, 0.36)', bottom: 'rgba(54, 46, 118, 0.26)' },
+      island: {
+        grassTop: '#6ce8db',
+        grassMid: '#37a6ad',
+        grassDark: '#1b5f70',
+        rockLight: '#7365a8',
+        rockMid: '#453973',
+        rockDark: '#231c42',
+        foliageLight: '#9efcff',
+        foliageMid: '#4ec4cf',
+        foliageDark: '#226b82',
+        trunk: '#382a59',
+        waterfall: 'rgba(138, 248, 255, 0.78)',
+        crystal: '#b89eff',
+        crystalGlow: 'rgba(168, 128, 255, 0.72)',
+        rim: 'rgba(148, 246, 255, 0.44)'
+      },
+      haze: 'rgba(64, 198, 214, 0.22)',
+      moteColor: '148, 248, 255'
     }
   };
 
@@ -303,11 +344,21 @@
       // Strictly ensure Level 2 can only be unlocked once Level 1 is completed
       result.level2Unlocked = result.level1Completed && raw.level2Unlocked;
     }
+    if (typeof raw.level2Completed === 'boolean') {
+      result.level2Completed = result.level1Completed && raw.level2Completed;
+    }
+    if (typeof raw.level3Unlocked === 'boolean') {
+      // Strictly ensure Level 3 can only be unlocked once Level 2 is completed
+      result.level3Unlocked = result.level2Completed && raw.level3Unlocked;
+    }
     if (typeof raw.bestScoreL1 === 'number' && isFinite(raw.bestScoreL1)) {
       result.bestScoreL1 = Math.max(0, Math.round(raw.bestScoreL1));
     }
     if (typeof raw.bestScoreL2 === 'number' && isFinite(raw.bestScoreL2)) {
       result.bestScoreL2 = Math.max(0, Math.round(raw.bestScoreL2));
+    }
+    if (typeof raw.bestScoreL3 === 'number' && isFinite(raw.bestScoreL3)) {
+      result.bestScoreL3 = Math.max(0, Math.round(raw.bestScoreL3));
     }
     return result;
   }

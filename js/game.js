@@ -87,8 +87,11 @@
     this.elMenu = document.getElementById('menu-overlay');
     this.elBtnSelectL1 = document.getElementById('btn-select-l1');
     this.elBtnSelectL2 = document.getElementById('btn-select-l2');
+    this.elBtnSelectL3 = document.getElementById('btn-select-l3');
     this.elIconL2Lock = document.getElementById('icon-l2-lock');
+    this.elIconL3Lock = document.getElementById('icon-l3-lock');
     this.elL2ChipStatus = document.getElementById('l2-chip-status');
+    this.elL3ChipStatus = document.getElementById('l3-chip-status');
     this.elLockHint = document.getElementById('lock-hint');
     this.elHud = document.getElementById('hud');
     this.elLevelText = document.getElementById('hud-level-text');
@@ -124,11 +127,14 @@
     this.elGoTime = document.getElementById('go-time');
 
     this.elModalComplete = document.getElementById('modal-complete');
+    this.elVictoryFx = document.getElementById('victory-fx');
     this.elCompleteEyebrow = document.getElementById('complete-eyebrow');
     this.elCompleteLead = document.getElementById('complete-lead');
     this.elWinScore = document.getElementById('win-score');
     this.elWinBestBadge = document.getElementById('win-best-badge');
     this.elWinStars = document.getElementById('win-stars');
+    this.elWinCoinsBox = document.getElementById('win-coins-box');
+    this.elWinCoins = document.getElementById('win-coins');
     this.elWinLives = document.getElementById('win-lives');
     this.elWinBonus = document.getElementById('win-bonus');
     this.elWinTime = document.getElementById('win-time');
@@ -183,11 +189,20 @@
     this._onClick('btn-select-l2', function () {
       if (!self.progress.level2Unlocked) {
         self.sound.playLocked();
-        self._showLockHint();
+        self._showLockHint(2);
         return;
       }
       self.sound.playClick();
       self.selectLevel(2);
+    });
+    this._onClick('btn-select-l3', function () {
+      if (!self.progress.level3Unlocked) {
+        self.sound.playLocked();
+        self._showLockHint(3);
+        return;
+      }
+      self.sound.playClick();
+      self.selectLevel(3);
     });
 
     // Main menu buttons
@@ -195,6 +210,9 @@
       if (self.selectedLevel === 2) {
         self.sound.playClick();
         self.showLevel2Intro();
+      } else if (self.selectedLevel === 3) {
+        self.sound.playStart();
+        self.startFlight(3);
       } else {
         self.sound.playStart();
         self.startFlight(1);
@@ -255,6 +273,11 @@
         self.selectedLevel = 2;
         self._syncLevelSelectorUI();
         self.showLevel2Intro();
+      } else if (self.currentLevel === 2 && self.progress.level3Unlocked) {
+        self.sound.playStart();
+        self.selectedLevel = 3;
+        self._syncLevelSelectorUI();
+        self.startFlight(3);
       } else {
         self.sound.playClick();
         self.returnToMenu();
@@ -782,7 +805,7 @@
 
   GameApp.prototype._updateCoinsUI = function (pulse) {
     if (!this.elCoinsPill || !this.elCoins) return;
-    if (this.currentLevel !== 2) {
+    if (this.currentLevel < 2 || this.level.totalCoins <= 0) {
       this.elCoinsPill.classList.add('hidden');
       return;
     }
@@ -836,8 +859,12 @@
 
   GameApp.prototype._syncLevelSelectorUI = function () {
     var l2Unlocked = !!(this.progress && this.progress.level2Unlocked);
+    var l3Unlocked = !!(this.progress && this.progress.level3Unlocked);
     if (!l2Unlocked && this.selectedLevel === 2) {
       this.selectedLevel = 1;
+    }
+    if (!l3Unlocked && this.selectedLevel === 3) {
+      this.selectedLevel = l2Unlocked ? 2 : 1;
     }
     if (this.elBtnSelectL1) {
       this.elBtnSelectL1.classList.toggle('active', this.selectedLevel === 1);
@@ -849,41 +876,83 @@
       this.elBtnSelectL2.setAttribute('aria-pressed', String(l2Unlocked && this.selectedLevel === 2));
       this.elBtnSelectL2.setAttribute('aria-disabled', String(!l2Unlocked));
     }
+    if (this.elBtnSelectL3) {
+      this.elBtnSelectL3.classList.toggle('locked', !l3Unlocked);
+      this.elBtnSelectL3.classList.toggle('active', l3Unlocked && this.selectedLevel === 3);
+      this.elBtnSelectL3.setAttribute('aria-pressed', String(l3Unlocked && this.selectedLevel === 3));
+      this.elBtnSelectL3.setAttribute('aria-disabled', String(!l3Unlocked));
+    }
     if (this.elIconL2Lock) {
       this.elIconL2Lock.classList.toggle('hidden', l2Unlocked);
+    }
+    if (this.elIconL3Lock) {
+      this.elIconL3Lock.classList.toggle('hidden', l3Unlocked);
     }
     if (this.elL2ChipStatus) {
       this.elL2ChipStatus.textContent = l2Unlocked ? 'Windy Valley' : 'Locked';
     }
-    if (this.elLockHint && l2Unlocked) {
+    if (this.elL3ChipStatus) {
+      this.elL3ChipStatus.textContent = l3Unlocked ? 'Crystal Cave' : 'Locked';
+    }
+    if (this.elLockHint && ((this.selectedLevel === 1 && l2Unlocked) || l3Unlocked)) {
       this.elLockHint.classList.add('hidden');
     }
   };
 
   GameApp.prototype.selectLevel = function (lvl) {
     if (lvl === 2 && !this.progress.level2Unlocked) {
-      this._showLockHint();
+      this._showLockHint(2);
       return false;
     }
-    this.selectedLevel = lvl === 2 ? 2 : 1;
+    if (lvl === 3 && !this.progress.level3Unlocked) {
+      this._showLockHint(3);
+      return false;
+    }
+    this.selectedLevel = (lvl === 2 || lvl === 3) ? lvl : 1;
     if (this.elLockHint) this.elLockHint.classList.add('hidden');
     this._syncLevelSelectorUI();
     return true;
   };
 
-  GameApp.prototype._showLockHint = function () {
-    if (this.elBtnSelectL2) {
-      this.elBtnSelectL2.classList.remove('shake');
-      void this.elBtnSelectL2.offsetWidth;
-      this.elBtnSelectL2.classList.add('shake');
+  GameApp.prototype._showLockHint = function (targetLvl) {
+    var chip = targetLvl === 3 ? this.elBtnSelectL3 : this.elBtnSelectL2;
+    if (chip) {
+      chip.classList.remove('shake');
+      void chip.offsetWidth;
+      chip.classList.add('shake');
     }
     if (this.elLockHint) {
+      this.elLockHint.textContent =
+        targetLvl === 3 ? 'Complete Level 2 to unlock Level 3!' : 'Complete Level 1 to unlock Level 2!';
       this.elLockHint.classList.remove('hidden');
       if (this.lockHintTimer) global.clearTimeout(this.lockHintTimer);
       var self = this;
       this.lockHintTimer = global.setTimeout(function () {
         self.elLockHint.classList.add('hidden');
       }, 3200);
+    }
+  };
+
+  GameApp.prototype._spawnVictoryConfetti = function () {
+    if (!this.elVictoryFx) return;
+    this.elVictoryFx.innerHTML = '';
+    var colors = ['#ffe066', '#7ef7e8', '#ffb3d1', '#b89eff', '#ffffff', '#ffae42'];
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < 34; i += 1) {
+      var piece = document.createElement('span');
+      piece.className = 'confetti-piece' + (i % 3 === 0 ? ' star' : '');
+      piece.style.left = Math.round(Math.random() * 100) + '%';
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDuration = (2.4 + Math.random() * 2.2).toFixed(2) + 's';
+      piece.style.animationDelay = (Math.random() * 0.65).toFixed(2) + 's';
+      frag.appendChild(piece);
+    }
+    this.elVictoryFx.appendChild(frag);
+  };
+
+  GameApp.prototype._clearVictoryConfetti = function () {
+    if (this.elVictoryFx) {
+      this.elVictoryFx.innerHTML = '';
     }
   };
 
@@ -903,12 +972,12 @@
   };
 
   GameApp.prototype._getActiveThemeKey = function () {
-    // Use Windy Valley visuals cleanly during Level 2 (including its intro screen!) without overwriting Settings
+    // Use level-specific visuals cleanly without overwriting the user's saved Settings theme
     if (
-      this.currentLevel === 2 &&
-      (this.mode === 'intro' || this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete')
+      this.mode === 'intro' || this.mode === 'playing' || this.mode === 'paused' || this.mode === 'gameover' || this.mode === 'complete'
     ) {
-      return 'valley';
+      if (this.currentLevel === 2) return 'valley';
+      if (this.currentLevel === 3) return 'crystal';
     }
     return this.settings.sky;
   };
@@ -953,20 +1022,30 @@
     this.score = finalScore;
     if (this.elScore) this.elScore.textContent = String(finalScore);
 
-    // Update persistent progression: unlock Level 2 strictly upon completing Level 1!
-    var unlockedNow = false;
+    // Update persistent progression: unlock L2 after L1, and L3 strictly after L2!
+    var unlockedMsg = '';
     var isNewBest = false;
     if (this.currentLevel === 1) {
-      unlockedNow = !this.progress.level2Unlocked;
+      if (!this.progress.level2Unlocked) unlockedMsg = 'Level 2: Windy Valley Unlocked!';
       this.progress.level1Completed = true;
       this.progress.level2Unlocked = true;
       if (finalScore > this.progress.bestScoreL1) {
         this.progress.bestScoreL1 = finalScore;
         isNewBest = true;
       }
-    } else if (finalScore > this.progress.bestScoreL2) {
-      this.progress.bestScoreL2 = finalScore;
-      isNewBest = true;
+    } else if (this.currentLevel === 2) {
+      if (!this.progress.level3Unlocked) unlockedMsg = 'Level 3: Crystal Cave Unlocked!';
+      this.progress.level2Completed = true;
+      this.progress.level3Unlocked = true;
+      if (finalScore > this.progress.bestScoreL2) {
+        this.progress.bestScoreL2 = finalScore;
+        isNewBest = true;
+      }
+    } else if (this.currentLevel === 3) {
+      if (finalScore > this.progress.bestScoreL3) {
+        this.progress.bestScoreL3 = finalScore;
+        isNewBest = true;
+      }
     }
     cfg.saveProgress(this.progress);
     this._syncLevelSelectorUI();
@@ -981,16 +1060,26 @@
     if (this.elWinScore) this.elWinScore.textContent = String(finalScore);
     if (this.elWinBestBadge) this.elWinBestBadge.classList.toggle('hidden', !isNewBest);
     if (this.elWinStars) this.elWinStars.textContent = this.level.collectedStars + ' / ' + this.level.totalStars;
+    if (this.elWinCoinsBox) {
+      this.elWinCoinsBox.classList.toggle('hidden', this.level.totalCoins <= 0);
+    }
+    if (this.elWinCoins) {
+      this.elWinCoins.textContent = this.level.collectedCoins + ' / ' + this.level.totalCoins;
+    }
     if (this.elWinLives) this.elWinLives.textContent = this.lives + ' / ' + this.maxLives;
     if (this.elWinBonus) this.elWinBonus.textContent = '+' + lifeBonus;
     if (this.elWinTime) this.elWinTime.textContent = Math.round(this.elapsedTime) + 's';
     if (this.elWinUnlockNote) {
-      this.elWinUnlockNote.classList.toggle('hidden', !(this.currentLevel === 1 && unlockedNow));
+      this.elWinUnlockNote.textContent = unlockedMsg;
+      this.elWinUnlockNote.classList.toggle('hidden', !unlockedMsg);
     }
     if (this.elBtnNextLevel) {
-      this.elBtnNextLevel.classList.toggle('hidden', this.currentLevel !== 1);
-      this.elBtnNextLevel.textContent = 'Next Level: Windy Valley';
+      var hasNext = this.currentLevel === 1 || this.currentLevel === 2;
+      this.elBtnNextLevel.classList.toggle('hidden', !hasNext);
+      this.elBtnNextLevel.textContent =
+        this.currentLevel === 1 ? 'Next Level: Windy Valley' : 'Next Level: Crystal Cave';
     }
+    this._spawnVictoryConfetti();
     if (this.elModalComplete) this.elModalComplete.classList.remove('hidden');
   };
 
@@ -1012,15 +1101,20 @@
   };
 
   GameApp.prototype.startFlight = function (requestedLevel) {
-    var targetLevel = requestedLevel === 2 ? 2 : 1;
-    // Strictly enforce Level 2 unlock guard
+    var targetLevel = (requestedLevel === 2 || requestedLevel === 3) ? requestedLevel : 1;
+    // Strictly enforce sequential level unlock guards
     if (targetLevel === 2 && !this.progress.level2Unlocked) {
-      this._showLockHint();
+      this._showLockHint(2);
+      return false;
+    }
+    if (targetLevel === 3 && !this.progress.level3Unlocked) {
+      this._showLockHint(3);
       return false;
     }
 
     this._clearInputs();
     this._clearTimers();
+    this._clearVictoryConfetti();
     this.currentLevel = targetLevel;
     this.selectedLevel = targetLevel;
     this.mode = 'playing';
@@ -1037,7 +1131,7 @@
     if (this.elScorePill) this.elScorePill.classList.remove('score-pulse');
     if (this.elProgressPill) this.elProgressPill.classList.remove('score-pulse');
     if (this.elWindPill) this.elWindPill.classList.toggle('hidden', this.currentLevel !== 2);
-    if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel !== 2);
+    if (this.elCoinsPill) this.elCoinsPill.classList.toggle('hidden', this.currentLevel < 2);
     this._hideAllModals();
     this.elMenu.classList.add('hidden');
     this.elHud.classList.remove('hidden');
@@ -1095,6 +1189,7 @@
   GameApp.prototype.returnToMenu = function () {
     this._clearInputs();
     this._clearTimers();
+    this._clearVictoryConfetti();
     this.mode = 'menu';
     this.openModal = null;
     this.shakeTimer = 0;
